@@ -1,0 +1,123 @@
+docs/docs/zh/src/indexes/sindi_v2.md
+  s_169e955688845e::t_2285001c1c1296 134-141,144,147-151,155,158-194
+  s_169e955688845e::t_c9858c2c709f88 195
+src/algorithm/sindi_v2/sindi_v2_test.cpp
+  s_169e955688845e::t_2285001c1c1296 19-20,43,60,1322-1570,3131-3164
+  s_169e955688845e::t_b264d6afe4ccd6 3165-3166
+src/algorithm/sindi_v2/sindi_v2_parameter_test.cpp
+  s_169e955688845e::t_2285001c1c1296 35-67,518-553
+src/datacell/sparse_dmq_datacell.cpp
+  s_169e955688845e::t_2285001c1c1296 62-66
+docs/docs/zh/src/indexes/sindi.md
+  s_169e955688845e::t_2285001c1c1296 240,259,266,289
+src/analyzer/sindi_analyzer.cpp
+  s_169e955688845e::t_2285001c1c1296 224-225,305-306,849,908-917,921,923-924,1173
+src/datacell/immutable_sindi_term_datacell.cpp
+  s_169e955688845e::t_2285001c1c1296 18-19,23,25-26,36-39,174-175,322,366-399,413-415,431-1206,1600-1606,1714,1724,1944
+src/datacell/sindi_refinement_work.h
+  s_169e955688845e::t_2285001c1c1296 1-25
+src/algorithm/sindi_v2/sindi_v2_parallel_search.cpp
+  s_169e955688845e::t_2285001c1c1296 1-302
+src/datacell/immutable_sindi_term_datacell.h
+  s_169e955688845e::t_2285001c1c1296 17-20,24,46-81,133-166,216-263,299-301,310-315
+src/algorithm/sindi/sindi.h
+  s_169e955688845e::t_2285001c1c1296 215
+src/datacell/immutable_sindi_term_datacell_test.cpp
+  s_169e955688845e::t_2285001c1c1296 17,23,27,386-574
+src/datacell/sparse_vector_datacell.inl
+  s_169e955688845e::t_2285001c1c1296 23,41-43,55-63,68-69,73-74,100-101,152-155,157-181,246-247,343-344
+src/datacell/sparse_vector_datacell_test.cpp
+  s_169e955688845e::t_2285001c1c1296 24,28,754-814
+  s_169e955688845e::t_94664b6ad18fce 815-817
+src/algorithm/sindi_v2/sindi_query_profile.h
+  s_169e955688845e::t_2285001c1c1296 1-144
+src/impl/searcher/search_execution_context.h
+  s_169e955688845e::t_2285001c1c1296 34-62
+src/impl/searcher/sindi_cpu_timer.h
+  s_169e955688845e::t_2285001c1c1296 1-57
+src/algorithm/sindi/sindi_parameter.h
+  s_169e955688845e::t_2285001c1c1296 19,48-50,115
+docs/docs/en/src/indexes/sindi_v2.md
+  s_169e955688845e::t_2285001c1c1296 142-149,152,155-159,165,169-214
+  s_169e955688845e::t_2d9775022defe2 215
+src/algorithm/sindi/sindi_test.cpp
+  s_169e955688845e::t_2285001c1c1296 84
+src/algorithm/sindi/sindi_parallel_search_test.cpp
+  s_169e955688845e::t_2285001c1c1296 4,33
+src/quantization/sparse_quantization/sparse_term_computer.h
+  s_169e955688845e::t_2285001c1c1296 23,56-57,72-73,86-87,100-104,114-123,255-275,323-324
+src/algorithm/sindi_v2/CMakeLists.txt
+  s_169e955688845e::t_2285001c1c1296 19
+cmake/VSAGOptions.cmake
+  s_169e955688845e::t_2285001c1c1296 33-37
+src/impl/searcher/sindi_parallel_search.cpp
+  s_169e955688845e::t_2285001c1c1296 1-528
+docs/docs/en/src/indexes/sindi.md
+  s_169e955688845e::t_2285001c1c1296 267,287,294,320
+src/sparse_query_profile.h
+  s_169e955688845e::t_2285001c1c1296 1-45
+src/algorithm/sindi/sindi_parameter.cpp
+  s_169e955688845e::t_2285001c1c1296 265-277,324,372-374
+src/inner_string_params.h
+  s_169e955688845e::t_2285001c1c1296 172
+src/datacell/sparse_read_execution.h
+  s_169e955688845e::t_2285001c1c1296 1-39
+src/algorithm/sindi_v2/sindi_v2_parameter.h
+  s_169e955688845e::t_2285001c1c1296 18,94-99,101-107,111
+src/algorithm/sindi/sindi.cpp
+  s_169e955688845e::t_2285001c1c1296 36-37,906-907,911,961-974,1241-1242,1246,1373-1374,1383,1399,1436,1443
+src/io/policy/libaio_batch_read.h
+  s_169e955688845e::t_2285001c1c1296 20-46
+src/algorithm/sindi_v2/sindi_rerank_prefetch.h
+  s_169e955688845e::t_2285001c1c1296 1-174
+src/algorithm/sindi_v2/sindi_v2.h
+  s_169e955688845e::t_2285001c1c1296 21,53-55,158,163,168-180,183
+src/impl/searcher/CMakeLists.txt
+  s_169e955688845e::t_2285001c1c1296 28-30
+src/query_context.h
+  s_169e955688845e::t_2285001c1c1296 29,39,55-56
+src/algorithm/sindi_v2/sindi_v2.cpp
+  s_169e955688845e::t_2285001c1c1296 25,27,34,40,43,48-49,63-168,171-184,418-431,547-554,997-1006,1027-1029,1060-1063,1078-1120,1123-1128,1130-1131,1134,1139,1143-1149,1156,1161,1166-1169,1177,1185-1201,1203-1221,1225,1296-1324,1355-1356,1358,1362-1460,1471-1547,1550-1551,1553-1554,1557-1584,1586-1587,1648-1651,1653-1655,1662-1665,1672-1691,1705-1706,1709-1710,1750,1766-1768,1779-1780,1788-1789,1801-1806,1809-1823,1828,1830-1848,1938,1946-1962,1970-1972,1974-1978,1980,2011,2032-2037,2039-2040,2045,2050,2058,2063,2071-2073,2101-2104
+src/algorithm/sindi_v2/sindi_v2_parallel_search.h
+  s_169e955688845e::t_2285001c1c1296 1-117
+src/datacell/sindi_search_term_datacell.h
+  s_169e955688845e::t_2285001c1c1296 131-133,137-138
+src/algorithm/sindi_v2/sindi_v2_parallel_search_test.cpp
+  s_169e955688845e::t_2285001c1c1296 1-791
+src/quantization/sparse_quantization/sparse_term_computer_test.cpp
+  s_169e955688845e::t_2285001c1c1296 18,124-171
+  s_169e955688845e::t_bdec71c6a9cae5 172-173
+src/impl/searcher/sindi_parallel_search.h
+  s_169e955688845e::t_2285001c1c1296 1-153
+src/datacell/sparse_vector_datacell.h
+  s_169e955688845e::t_2285001c1c1296 28,32
+tests/test_sindi.cpp
+  s_169e955688845e::t_2285001c1c1296 119-186
+src/datacell/sparse_read_execution_test.cpp
+  s_169e955688845e::t_2285001c1c1296 1-99
+src/algorithm/sindi_v2/sindi_v2_parameter.cpp
+  s_169e955688845e::t_2285001c1c1296 20,22,34-37,379-401,439,454-479,492-494,496-500,504-509
+src/datacell/sparse_read_execution.cpp
+  s_169e955688845e::t_2285001c1c1296 1-129
+src/io/async_io/aio_context.h
+  s_169e955688845e::t_2285001c1c1296 20,25,38-54,59-60,62,65,68-71,73-77,79-81,83-84
+src/io/policy/libaio_batch_read.cpp
+  s_169e955688845e::t_2285001c1c1296 26,70-77,84,96-104,108,112,148-153,161-166
+  s_169e955688845e::t_981dcdaf54a8d0 167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "839a310ac08e6a7e828288f63d7cc9970e98aa6b",
+  "prompts": {},
+  "sessions": {
+    "s_169e955688845e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23247-c5b4-7093-81cb-6f27d895984c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}
