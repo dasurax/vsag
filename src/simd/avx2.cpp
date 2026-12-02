@@ -23,6 +23,7 @@
 #include "simd.h"
 #include "simd/int8_simd.h"
 #include "simd/kernels/rabitq_pack.h"
+#include "simd/rabitq_query_kernel.h"
 #include "sq4_local_simd.h"
 #include "sq8_local_simd.h"
 #include "vsag/attribute.h"
@@ -62,6 +63,35 @@ constexpr auto kBitExpandLut = MakeBitExpandLut();
 static_assert(kBitExpandLut[0x01] == 0x0000000000000001ULL);
 static_assert(kBitExpandLut[0x80] == 0x0100000000000000ULL);
 static_assert(kBitExpandLut[0xA5] == 0x0100010000010001ULL);
+
+// Expand three bit planes into eight 0..7 bytes, then center them at zero.
+// Bits in the first plane carry the most significant weight.
+template <uint64_t Count>
+inline void
+ThreeBitCenteredIPAligned(const float* query,
+                          const std::array<const uint8_t*, Count>& codes,
+                          uint64_t dim,
+                          float* results) {
+    using Traits = simd::RaBitQTraits<simd::Avx2RaBitQTag>;
+    const uint64_t stride = dim / 8;
+    __m256 sums[Count]{};
+    const auto center = _mm256_set1_ps(3.5F);
+    for (uint64_t group = 0; group < stride; ++group) {
+        const auto query_lanes = _mm256_loadu_ps(query + 8 * group);
+        for (uint64_t i = 0; i < Count; ++i) {
+            const auto* plane = codes[i] + group;
+            const uint64_t packed = (kBitExpandLut[plane[0]] << 2U) |
+                                    (kBitExpandLut[plane[stride]] << 1U) |
+                                    kBitExpandLut[plane[2 * stride]];
+            const auto bytes = _mm_cvtsi64_si128(static_cast<int64_t>(packed));
+            const auto lanes = _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(bytes));
+            sums[i] = Traits::fmadd(_mm256_sub_ps(lanes, center), query_lanes, sums[i]);
+        }
+    }
+    for (uint64_t i = 0; i < Count; ++i) {
+        results[i] = Traits::reduce_add(sums[i]);
+    }
+}
 
 inline __m128i
 ExpandCompactSupplementTopBits(const uint8_t* plane, uint64_t group, uint32_t bit) {
@@ -1313,6 +1343,11 @@ RaBitQFloatTwoBitCenteredIPBatch4(const float* vector,
 float
 RaBitQFloatThreeBitCenteredIP(const float* vector, const uint8_t* bits, uint64_t dim) {
 #if defined(ENABLE_AVX2)
+    if (dim % 8 == 0 and simd::ScopedThreeBitQueryKernel::Enabled()) {
+        float result = 0.0F;
+        ThreeBitCenteredIPAligned<1>(vector, {bits}, dim, &result);
+        return result;
+    }
     return simd::RaBitQFloatThreeBitCenteredIPImpl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
         vector, bits, dim, &generic::RaBitQFloatThreeBitCenteredIP);
 #else
@@ -1329,6 +1364,10 @@ RaBitQFloatThreeBitCenteredIPBatch4(const float* vector,
                                     uint64_t dim,
                                     float* results) {
 #if defined(ENABLE_AVX2)
+    if (dim % 8 == 0 and simd::ScopedThreeBitQueryKernel::Enabled()) {
+        ThreeBitCenteredIPAligned<4>(vector, {bits1, bits2, bits3, bits4}, dim, results);
+        return;
+    }
     simd::RaBitQFloatThreeBitCenteredIPBatch4Impl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
         vector,
         bits1,

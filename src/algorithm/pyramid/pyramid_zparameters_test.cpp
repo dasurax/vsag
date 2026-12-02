@@ -743,6 +743,7 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
             "ef_search": 100
         }
     })");
+    REQUIRE_FALSE(default_params.optimize_split_query);
     REQUIRE_FALSE(default_params.has_rabitq_one_bit_search);
     REQUIRE_FALSE(default_params.rabitq_one_bit_search);
 
@@ -750,9 +751,11 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
         "pyramid": {
             "ef_search": 100,
             "rabitq_one_bit_search": false,
+            "optimize_split_query": true,
             "rabitq_error_rate": 2.5
         }
     })");
+    REQUIRE(explicit_params.optimize_split_query);
     REQUIRE(explicit_params.has_rabitq_one_bit_search);
     REQUIRE_FALSE(explicit_params.rabitq_one_bit_search);
     REQUIRE(std::abs(explicit_params.rabitq_error_rate - 2.5F) < 1e-5F);

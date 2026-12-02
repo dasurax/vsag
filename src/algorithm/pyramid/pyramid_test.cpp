@@ -2672,6 +2672,71 @@ private:
 };
 }  // namespace
 
+TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN interfaces",
+          "[ut][pyramid][split_query]") {
+    constexpr int64_t dim = 64;
+    constexpr int64_t count = 128;
+    vsag::IndexCommonParam common;
+    common.dim_ = dim;
+    common.metric_ = vsag::MetricType::METRIC_TYPE_IP;
+    common.data_type_ = vsag::DataTypes::DATA_TYPE_FLOAT;
+    common.allocator_ = vsag::SafeAllocator::FactoryDefaultAllocator();
+    auto pool = std::make_shared<PyramidSearchPool>(2);
+    common.thread_pool_ = std::make_shared<vsag::SafeThreadPool>(pool);
+    auto config = vsag::JsonType::Parse(R"({
+        "base_quantization_type":"rabitq", "precise_quantization_type":"rabitq",
+        "rabitq_bits_per_dim_base":3, "rabitq_bits_per_dim_precise":5,
+        "rabitq_bits_per_dim_query":32, "use_reorder":true, "index_min_size":8,
+        "max_degree":12, "ef_construction":64, "build_thread_count":1
+    })");
+    vsag::Pyramid index(vsag::Pyramid::CheckAndMappingExternalParam(config, common), common);
+    auto vectors = fixtures::generate_vectors(count, dim, true, 42);
+    std::vector<int64_t> ids(count);
+    std::iota(ids.begin(), ids.end(), 0);
+    std::vector<std::string> paths(count);
+    for (int64_t i = 0; i < count; ++i) {
+        paths[i] = i % 2 == 0 ? "left" : "right";
+    }
+    auto data = vsag::Dataset::Make()
+                    ->NumElements(count)
+                    ->Dim(dim)
+                    ->Ids(ids.data())
+                    ->Float32Vectors(vectors.data())
+                    ->Paths(paths.data())
+                    ->Owner(false);
+    REQUIRE(index.Build(data).empty());
+
+    std::string path = "left|right";
+    auto query = vsag::Dataset::Make()
+                     ->NumElements(1)
+                     ->Dim(dim)
+                     ->Float32Vectors(vectors.data())
+                     ->Paths(&path)
+                     ->Owner(false);
+    for (int workers : {1, 2}) {
+        auto params = vsag::JsonType::Parse(R"({"pyramid":{"ef_search":64}})");
+        params["pyramid"]["parallelism"].SetInt(workers);
+        auto baseline = index.KnnSearch(query, 8, params.Dump(), nullptr);
+        REQUIRE(baseline->GetDim() == 8);
+        params["pyramid"]["optimize_split_query"].SetBool(true);
+        vsag::SearchRequest req;
+        req.query_ = query;
+        req.topk_ = 8;
+        req.params_str_ = params.Dump();
+        pool->submitted = 0;
+        for (const auto& result :
+             {index.KnnSearch(query, 8, req.params_str_, nullptr), index.SearchWithRequest(req)}) {
+            REQUIRE(result->GetDim() == baseline->GetDim());
+            REQUIRE(std::memcmp(result->GetIds(), baseline->GetIds(), 8 * sizeof(int64_t)) == 0);
+            REQUIRE(std::memcmp(
+                        result->GetDistances(), baseline->GetDistances(), 8 * sizeof(float)) == 0);
+        }
+        if (workers == 2) {
+            REQUIRE(pool->submitted > 0);
+        }
+    }
+}
+
 TEST_CASE("Pyramid cold and warm encoding submit tasks only for supported stores",
           "[ut][pyramid][pyramid_build_cache][warm_encode][cold_encode]") {
     // Cross the 4096-vector batch boundary. Flat-only nodes avoid graph construction;

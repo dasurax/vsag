@@ -653,7 +653,8 @@ private:
                 const FlattenInterfacePtr& codes,
                 QueryContext& ctx,
                 uint64_t subindex_ef_search,
-                DistanceRecordVector* rabitq_lower_bound_candidates = nullptr) const;
+                DistanceRecordVector* rabitq_lower_bound_candidates = nullptr,
+                std::atomic_flag* parallel_pool_claimed = nullptr) const;
 
     [[nodiscard]] bool
     has_precise_reorder() const {

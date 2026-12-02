@@ -22,6 +22,7 @@
 
 #include "fp32_simd.h"
 #include "kernels/rabitq_compute.h"
+#include "simd/rabitq_query_kernel.h"
 #include "simd_status.h"
 #include "unittest.h"
 
@@ -929,13 +930,16 @@ TEST_CASE("RaBitQ FP32 three-bit centered SIMD Batch4 Compute Codes", "[ut][simd
             check_one(sve::RaBitQFloatThreeBitCenteredIP, bits4, expected[3]);
         }
         if (SimdStatus::SupportAVX2()) {
-            avx2::RaBitQFloatThreeBitCenteredIPBatch4(
-                query.data(), bits1, bits2, bits3, bits4, dim, result);
-            check_result(result);
-            check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits1, expected[0]);
-            check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits2, expected[1]);
-            check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits3, expected[2]);
-            check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits4, expected[3]);
+            for (const bool enabled : {false, true}) {
+                vsag::simd::ScopedThreeBitQueryKernel kernel(enabled);
+                avx2::RaBitQFloatThreeBitCenteredIPBatch4(
+                    query.data(), bits1, bits2, bits3, bits4, dim, result);
+                check_result(result);
+                check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits1, expected[0]);
+                check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits2, expected[1]);
+                check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits3, expected[2]);
+                check_one(avx2::RaBitQFloatThreeBitCenteredIP, bits4, expected[3]);
+            }
         }
         if (SimdStatus::SupportAVX512()) {
             avx512::RaBitQFloatThreeBitCenteredIPBatch4(

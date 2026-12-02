@@ -112,6 +112,7 @@ public:
 public:
     uint64_t ef_search{100};
     uint64_t subindex_ef_search{50};
+    bool optimize_split_query{false};
     uint32_t hops_limit{std::numeric_limits<uint32_t>::max()};
     bool has_rabitq_one_bit_search{false};
     bool rabitq_one_bit_search{false};

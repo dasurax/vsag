@@ -588,6 +588,9 @@ PyramidSearchParameters::FromJson(const std::string& json_string) {
                                    std::numeric_limits<uint32_t>::max()));
         obj.hops_limit = static_cast<uint32_t>(hops_limit);
     }
+    if (params[INDEX_PYRAMID].Contains("optimize_split_query")) {
+        obj.optimize_split_query = params[INDEX_PYRAMID]["optimize_split_query"].GetBool();
+    }
     if (params[INDEX_PYRAMID].Contains(PYRAMID_PARAMETER_RABITQ_ONE_BIT_SEARCH)) {
         obj.has_rabitq_one_bit_search = true;
         obj.rabitq_one_bit_search =

@@ -45,6 +45,7 @@
 #include "impl/pipnn/pipnn_graph_builder.h"
 #include "impl/pipnn/pipnn_incremental.h"
 #include "impl/pruning_strategy.h"
+#include "impl/query_computer_pool.h"
 #include "impl/reasoning/reasoning_context.h"
 #include "io/common/io_parameter.h"
 #include "io/memory_block_io/memory_block_io_parameter.h"
@@ -52,6 +53,7 @@
 #include "quantization/transform_quantization/transform_quantizer_parameter.h"
 #include "query_context.h"
 #include "simd/bf16_simd.h"
+#include "simd/rabitq_query_kernel.h"
 #include "storage/empty_index_binary_set.h"
 #include "storage/serialization.h"
 #include "storage/serialization_tags.h"
@@ -1067,6 +1069,13 @@ Pyramid::KnnSearch(const DatasetPtr& query,
     auto parsed_param = PyramidSearchParameters::FromJson(parameters);
     ctx.rabitq_error_rate = parsed_param.rabitq_error_rate;
     auto search_param = this->create_knn_search_param(parsed_param, k, filter, threshold);
+    // Split-code reranking uses the same cell and query as graph traversal.
+    std::optional<QueryComputerPool> computer_pool;
+    if (parsed_param.optimize_split_query and use_reorder_ and
+        base_codes_->SupportSplitCodeStorage()) {
+        ctx.computer_pool = &computer_pool.emplace(get_data(query), &stats);
+    }
+    std::atomic_flag parallel_pool_claimed = ATOMIC_FLAG_INIT;
     const auto reorder_candidate_limit =
         get_reorder_candidate_limit(use_reorder_, parsed_param.topk_factor, k, search_param.ef);
     const bool collect_rabitq_lower_bounds = search_param.enable_rabitq_one_bit_search and
@@ -1086,7 +1095,8 @@ Pyramid::KnnSearch(const DatasetPtr& query,
                                         base_codes_,
                                         ctx,
                                         parsed_param.subindex_ef_search,
-                                        candidates);
+                                        candidates,
+                                        &parallel_pool_claimed);
         if (candidates != nullptr and not candidates->empty()) {
             std::lock_guard lock(rabitq_lower_bound_mutex);
             rabitq_lower_bound_candidates.insert(
@@ -1210,6 +1220,12 @@ Pyramid::SearchWithRequest(const SearchRequest& request) const {
                    "Pyramid SearchWithRequest does not support attribute filters");
 
     auto parsed_param = PyramidSearchParameters::FromJson(request.params_str_);
+    std::optional<QueryComputerPool> computer_pool;
+    if (is_knn and parsed_param.optimize_split_query and use_reorder_ and
+        base_codes_->SupportSplitCodeStorage()) {
+        ctx.computer_pool = &computer_pool.emplace(get_data(query), &stats);
+    }
+    std::atomic_flag parallel_pool_claimed = ATOMIC_FLAG_INIT;
     ctx.rabitq_error_rate = parsed_param.rabitq_error_rate;
     const auto request_filter = create_request_filter(request);
     InnerSearchParam search_param;
@@ -1298,7 +1314,8 @@ Pyramid::SearchWithRequest(const SearchRequest& request) const {
                                              base_codes_,
                                              ctx,
                                              parsed_param.subindex_ef_search,
-                                             candidates);
+                                             candidates,
+                                             &parallel_pool_claimed);
         if (candidates != nullptr && not candidates->empty()) {
             std::lock_guard lock(rabitq_lower_bound_mutex);
             rabitq_lower_bound_candidates.insert(
@@ -1391,6 +1408,7 @@ Pyramid::search_impl(const DatasetPtr& query,
                      QueryContext& ctx,
                      const std::string& hierarchy_name,
                      const DistanceRecordVector* rabitq_lower_bound_candidates) const {
+    simd::ScopedThreeBitQueryKernel kernel(ctx.computer_pool != nullptr);
     auto h_iter = hierarchies_.find(hierarchy_name);
     CHECK_ARGUMENT(h_iter != hierarchies_.end(),
                    fmt::format("unknown hierarchy name: '{}'", hierarchy_name));
@@ -4086,13 +4104,23 @@ Pyramid::search_node(const IndexNode* node,
                      const FlattenInterfacePtr& codes,
                      QueryContext& shared_ctx,
                      uint64_t subindex_ef_search,
-                     DistanceRecordVector* rabitq_lower_bound_candidates) const {
+                     DistanceRecordVector* rabitq_lower_bound_candidates,
+                     std::atomic_flag* parallel_pool_claimed) const {
     // Routing temporarily changes distance_phase, so each sub-graph needs its own context.
     auto ctx = shared_ctx;
+    simd::ScopedThreeBitQueryKernel kernel(ctx.computer_pool != nullptr);
+    // Exactly one parallel traversal may populate the caller's pool before the join.
+    if (ctx.computer_pool != nullptr and parallel_pool_claimed != nullptr and
+        search_param.parallel_search_thread_count > 1 and
+        parallel_pool_claimed->test_and_set(std::memory_order_relaxed)) {
+        ctx.computer_pool = nullptr;
+    }
     std::shared_lock lock(node->mutex_);
     DistHeapPtr results = nullptr;
     const auto* query_vector = get_data(query);
-    const auto computer = codes->FactoryComputer(query_vector);
+    const auto computer = ctx.computer_pool == nullptr
+                              ? codes->FactoryComputer(query_vector)
+                              : ctx.computer_pool->Acquire(codes, query_vector).computer;
 
     if (node->status_ == IndexNode::Status::FLAT) {
         results = std::make_shared<StandardHeap<true, false>>(ctx.alloc, -1);
