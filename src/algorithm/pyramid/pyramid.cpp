@@ -1325,8 +1325,8 @@ Pyramid::search_impl(const DatasetPtr& query,
                : std::nullopt;
     const bool split_reorder = use_reorder_ and base_codes_->SupportSplitCodeStorage();
     const bool split_knn = is_knn and split_reorder;
-    const auto kernel = split_knn ? parsed_param.rabitq_kernel : simd::RaBitQQueryKernel::Default;
-    simd::ScopedRaBitQQueryKernel query_kernel(kernel);
+    const bool use_kernel = split_knn and parsed_param.rabitq_avx2_kernel;
+    simd::ScopedRaBitQQueryKernel query_kernel(use_kernel);
     std::optional<QueryComputerPool> computer_pool;
     if (split_knn and parsed_param.reuse_split_query_computer) {
         ctx.computer_pool = &computer_pool.emplace(get_data(query), ctx.stats);
@@ -1337,7 +1337,7 @@ Pyramid::search_impl(const DatasetPtr& query,
     std::mutex bounds_mutex;
     std::atomic_flag pool_claimed = ATOMIC_FLAG_INIT;
     SearchFunc search_func = [&](const IndexNode* node, const VisitedListPtr& vl) {
-        simd::ScopedRaBitQQueryKernel node_kernel(kernel);
+        simd::ScopedRaBitQQueryKernel node_kernel(use_kernel);
         // Routing changes the distance phase. Only one parallel traversal may use the
         // caller's computer pool before reranking, so keep the context local to each node.
         auto node_ctx = ctx;

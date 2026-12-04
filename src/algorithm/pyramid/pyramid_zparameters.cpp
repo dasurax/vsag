@@ -36,7 +36,6 @@ namespace vsag {
 namespace {
 
 constexpr char PYRAMID_RABITQ_AVX2_KERNEL[] = "rabitq_avx2_kernel";
-constexpr char PYRAMID_RABITQ_AVX2_3BIT[] = "rabitq_avx2_3bit";
 constexpr char PYRAMID_REUSE_SPLIT_QUERY_COMPUTER[] = "reuse_split_query_computer";
 
 void
@@ -597,12 +596,7 @@ PyramidSearchParameters::FromJson(const std::string& json_string) {
         obj.reuse_split_query_computer = pyramid[PYRAMID_REUSE_SPLIT_QUERY_COMPUTER].GetBool();
     }
     if (pyramid.Contains(PYRAMID_RABITQ_AVX2_KERNEL)) {
-        obj.rabitq_kernel = pyramid[PYRAMID_RABITQ_AVX2_KERNEL].GetBool()
-                                ? simd::RaBitQQueryKernel::SmallBits
-                                : simd::RaBitQQueryKernel::Default;
-    } else if (pyramid.Contains(PYRAMID_RABITQ_AVX2_3BIT) and
-               pyramid[PYRAMID_RABITQ_AVX2_3BIT].GetBool()) {
-        obj.rabitq_kernel = simd::RaBitQQueryKernel::ThreeBit;
+        obj.rabitq_avx2_kernel = pyramid[PYRAMID_RABITQ_AVX2_KERNEL].GetBool();
     }
     if (params[INDEX_PYRAMID].Contains(PYRAMID_PARAMETER_RABITQ_ONE_BIT_SEARCH)) {
         obj.has_rabitq_one_bit_search = true;

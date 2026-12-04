@@ -2724,7 +2724,7 @@ TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN
     std::atomic<bool> wrong_kernel{false};
     auto filter = std::make_shared<PyramidTestFilter>([&](int64_t) {
         filter_called = true;
-        if (vsag::simd::ScopedRaBitQQueryKernel::Enabled(bits) != use_kernel) {
+        if (vsag::simd::ScopedRaBitQQueryKernel::Enabled() != use_kernel) {
             wrong_kernel = true;
         }
         return true;
@@ -2753,7 +2753,7 @@ TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN
         }
         REQUIRE(filter_called.load());
         REQUIRE_FALSE(wrong_kernel.load());
-        REQUIRE_FALSE(vsag::simd::ScopedRaBitQQueryKernel::Enabled(bits));
+        REQUIRE_FALSE(vsag::simd::ScopedRaBitQQueryKernel::Enabled());
         if (not root and workers == 2) {
             REQUIRE(pool->submitted > 0);
         }

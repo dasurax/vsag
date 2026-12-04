@@ -29,7 +29,6 @@
 #include "impl/adaptive_pruning.h"
 #include "impl/odescent/odescent_graph_parameter.h"
 #include "index_common_param.h"
-#include "simd/rabitq_query_kernel.h"
 #include "typing.h"
 #include "utils/pointer_define.h"
 #include "vsag/index.h"
@@ -113,7 +112,7 @@ public:
 public:
     uint64_t ef_search{100};
     uint64_t subindex_ef_search{50};
-    simd::RaBitQQueryKernel rabitq_kernel{simd::RaBitQQueryKernel::Default};
+    bool rabitq_avx2_kernel{false};
     bool reuse_split_query_computer{false};
     uint32_t hops_limit{std::numeric_limits<uint32_t>::max()};
     bool has_rabitq_one_bit_search{false};

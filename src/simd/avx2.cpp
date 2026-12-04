@@ -102,7 +102,7 @@ TrySmallBitIP(const float* query,
               uint64_t dim,
               float* results,
               float inv_sqrt_d = 0.0F) {
-    if (dim % 8 != 0 or not simd::ScopedRaBitQQueryKernel::Enabled(Bits)) {
+    if (dim % 8 != 0 or not simd::ScopedRaBitQQueryKernel::Enabled()) {
         return false;
     }
     using Traits = simd::RaBitQTraits<simd::Avx2RaBitQTag>;
