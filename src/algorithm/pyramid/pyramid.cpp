@@ -170,6 +170,8 @@ Pyramid::create_knn_search_param(const PyramidSearchParameters& parsed_param,
     search_param.distance_threshold = threshold;
     search_param.enable_reorder = use_reorder_;
     search_param.search_mode = KNN_SEARCH;
+    search_param.rabitq_avx2_3bit =
+        parsed_param.rabitq_avx2_3bit and use_reorder_ and base_codes_->SupportSplitCodeStorage();
     search_param.parallel_search_thread_count = parsed_param.parallel_search_thread_count;
     search_param.enable_rabitq_one_bit_search = parsed_param.has_rabitq_one_bit_search
                                                     ? parsed_param.rabitq_one_bit_search
@@ -1071,7 +1073,7 @@ Pyramid::KnnSearch(const DatasetPtr& query,
     auto search_param = this->create_knn_search_param(parsed_param, k, filter, threshold);
     // Split-code reranking uses the same cell and query as graph traversal.
     std::optional<QueryComputerPool> computer_pool;
-    if (parsed_param.optimize_split_query and use_reorder_ and
+    if (parsed_param.reuse_split_query_computer and use_reorder_ and
         base_codes_->SupportSplitCodeStorage()) {
         ctx.computer_pool = &computer_pool.emplace(get_data(query), &stats);
     }
@@ -1221,7 +1223,7 @@ Pyramid::SearchWithRequest(const SearchRequest& request) const {
 
     auto parsed_param = PyramidSearchParameters::FromJson(request.params_str_);
     std::optional<QueryComputerPool> computer_pool;
-    if (is_knn and parsed_param.optimize_split_query and use_reorder_ and
+    if (is_knn and parsed_param.reuse_split_query_computer and use_reorder_ and
         base_codes_->SupportSplitCodeStorage()) {
         ctx.computer_pool = &computer_pool.emplace(get_data(query), &stats);
     }
@@ -1408,7 +1410,7 @@ Pyramid::search_impl(const DatasetPtr& query,
                      QueryContext& ctx,
                      const std::string& hierarchy_name,
                      const DistanceRecordVector* rabitq_lower_bound_candidates) const {
-    simd::ScopedThreeBitQueryKernel kernel(ctx.computer_pool != nullptr);
+    simd::ScopedThreeBitQueryKernel kernel(search_param.rabitq_avx2_3bit);
     auto h_iter = hierarchies_.find(hierarchy_name);
     CHECK_ARGUMENT(h_iter != hierarchies_.end(),
                    fmt::format("unknown hierarchy name: '{}'", hierarchy_name));
@@ -4108,7 +4110,7 @@ Pyramid::search_node(const IndexNode* node,
                      std::atomic_flag* parallel_pool_claimed) const {
     // Routing temporarily changes distance_phase, so each sub-graph needs its own context.
     auto ctx = shared_ctx;
-    simd::ScopedThreeBitQueryKernel kernel(ctx.computer_pool != nullptr);
+    simd::ScopedThreeBitQueryKernel kernel(search_param.rabitq_avx2_3bit);
     // Exactly one parallel traversal may populate the caller's pool before the join.
     if (ctx.computer_pool != nullptr and parallel_pool_claimed != nullptr and
         search_param.parallel_search_thread_count > 1 and

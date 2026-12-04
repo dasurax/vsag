@@ -43,6 +43,7 @@
 #include "impl/thread_pool/safe_thread_pool.h"
 #include "index/index_impl.h"
 #include "index_common_param.h"
+#include "simd/rabitq_query_kernel.h"
 #include "storage/stream_reader.h"
 #include "storage/stream_writer.h"
 #include "unittest.h"
@@ -2674,6 +2675,10 @@ private:
 
 TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN interfaces",
           "[ut][pyramid][split_query]") {
+    const bool root = GENERATE(false, true);
+    const bool use_kernel = GENERATE(false, true);
+    const bool reuse_computer = GENERATE(false, true);
+    CAPTURE(root, use_kernel, reuse_computer);
     constexpr int64_t dim = 64;
     constexpr int64_t count = 128;
     vsag::IndexCommonParam common;
@@ -2711,27 +2716,43 @@ TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN
                      ->NumElements(1)
                      ->Dim(dim)
                      ->Float32Vectors(vectors.data())
-                     ->Paths(&path)
+                     ->Paths(root ? nullptr : &path)
                      ->Owner(false);
+    std::atomic<bool> filter_called{false};
+    std::atomic<bool> wrong_kernel{false};
+    auto filter = std::make_shared<PyramidTestFilter>([&](int64_t) {
+        filter_called = true;
+        if (vsag::simd::ScopedThreeBitQueryKernel::Enabled() != use_kernel) {
+            wrong_kernel = true;
+        }
+        return true;
+    });
     for (int workers : {1, 2}) {
         auto params = vsag::JsonType::Parse(R"({"pyramid":{"ef_search":64}})");
         params["pyramid"]["parallelism"].SetInt(workers);
         auto baseline = index.KnnSearch(query, 8, params.Dump(), nullptr);
         REQUIRE(baseline->GetDim() == 8);
-        params["pyramid"]["optimize_split_query"].SetBool(true);
+        params["pyramid"]["rabitq_avx2_3bit"].SetBool(use_kernel);
+        params["pyramid"]["reuse_split_query_computer"].SetBool(reuse_computer);
         vsag::SearchRequest req;
         req.query_ = query;
         req.topk_ = 8;
+        req.enable_filter_ = true;
+        req.filter_ = filter;
         req.params_str_ = params.Dump();
+        filter_called = false;
         pool->submitted = 0;
         for (const auto& result :
-             {index.KnnSearch(query, 8, req.params_str_, nullptr), index.SearchWithRequest(req)}) {
+             {index.KnnSearch(query, 8, req.params_str_, filter), index.SearchWithRequest(req)}) {
             REQUIRE(result->GetDim() == baseline->GetDim());
             REQUIRE(std::memcmp(result->GetIds(), baseline->GetIds(), 8 * sizeof(int64_t)) == 0);
             REQUIRE(std::memcmp(
                         result->GetDistances(), baseline->GetDistances(), 8 * sizeof(float)) == 0);
         }
-        if (workers == 2) {
+        REQUIRE(filter_called.load());
+        REQUIRE_FALSE(wrong_kernel.load());
+        REQUIRE_FALSE(vsag::simd::ScopedThreeBitQueryKernel::Enabled());
+        if (not root and workers == 2) {
             REQUIRE(pool->submitted > 0);
         }
     }

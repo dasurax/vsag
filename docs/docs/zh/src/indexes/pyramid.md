@@ -288,7 +288,9 @@ Pyramid 按层级名称和节点路径隔离缓存。生命周期、兼容性、
 | `factor` | float | 未设置 | KNN 重排候选倍率。值 `<= 1` 时不增加限制；值大于 `1` 时，Pyramid 保持各子图原有搜索行为，先合并子图结果，再将至多 `min(max(ef_search, topk), floor(topk * factor))` 个主图候选送入重排。与 HGraph 一致，RaBitQ lower-bound 安全候选可在该限制后额外并入，`reorder_candidate_count` 记录实际合并数量。参数必须为有限正数；范围检索或关闭重排时不生效。 |
 | `hops_limit` | int | 不限 | 根节点底图及每个非根 GRAPH 的逐图 KNN 跳数上限；不大于 `ef_search` 时忽略。根节点的稀疏路由层不受限制，FLAT 扫描与范围检索不受影响。 |
 | `subindex_ef_search` | int | `50` | 沿路径向下遍历中间子图时的候选集大小 |
-| `optimize_split_query` | bool | `false` | split RaBitQ KNN 开启精排时，图遍历和精排复用查询距离计算对象。在 AVX2 上，维度为 8 的倍数时启用三位码快速解包。 |
+| `optimize_split_query` | bool | `false` | 为下方两项优化设置共同的默认值。两项都适用于开启精排的 split RaBitQ KNN。单独设置某一项时，该项以显式传入的值为准。 |
+| `rabitq_avx2_3bit` | bool | 同 `optimize_split_query` | VSAG 选中 AVX2 且维数是 8 的倍数时，启用 3 bit 快速解包和内积计算。 |
+| `reuse_split_query_computer` | bool | 同 `optimize_split_query` | 在一次请求内，图遍历和精排访问同一数据单元时，复用查询距离计算对象。 |
 | `parallelism` | int | `1` | 单次请求同时检索子图的数量上限。大于 `1` 时使用索引线程池，各子图结果合并并按 inner id 去重后再重排；线程池前提见下方说明。 |
 | `hierarchies` | string[] | `[]` | 指定检索哪个层级。空数组表示使用默认（匿名）层级。 |
 | `hierarchy_op` | string | `"single"` | 多层级结果合并方式：`single`（检索单个层级）、`union`、`intersection`。**注意：** `union` 和 `intersection` 尚未实现——设置后 `KnnSearch`/`RangeSearch` 会返回错误。 |

@@ -743,7 +743,8 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
             "ef_search": 100
         }
     })");
-    REQUIRE_FALSE(default_params.optimize_split_query);
+    REQUIRE_FALSE(default_params.rabitq_avx2_3bit);
+    REQUIRE_FALSE(default_params.reuse_split_query_computer);
     REQUIRE_FALSE(default_params.has_rabitq_one_bit_search);
     REQUIRE_FALSE(default_params.rabitq_one_bit_search);
 
@@ -755,7 +756,8 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
             "rabitq_error_rate": 2.5
         }
     })");
-    REQUIRE(explicit_params.optimize_split_query);
+    REQUIRE(explicit_params.rabitq_avx2_3bit);
+    REQUIRE(explicit_params.reuse_split_query_computer);
     REQUIRE(explicit_params.has_rabitq_one_bit_search);
     REQUIRE_FALSE(explicit_params.rabitq_one_bit_search);
     REQUIRE(std::abs(explicit_params.rabitq_error_rate - 2.5F) < 1e-5F);
@@ -766,6 +768,26 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
             "rabitq_error_rate": 0.0
         }
     })"));
+}
+
+TEST_CASE("Pyramid split query switches override their own defaults",
+          "[ut][PyramidParameters][split_query]") {
+    const bool legacy = GENERATE(false, true);
+    const bool value = GENERATE(false, true);
+    auto params = vsag::JsonType::Parse(R"({"pyramid":{"ef_search":100}})");
+    params["pyramid"]["optimize_split_query"].SetBool(legacy);
+    SECTION("Override the kernel") {
+        params["pyramid"]["rabitq_avx2_3bit"].SetBool(value);
+        const auto parsed = vsag::PyramidSearchParameters::FromJson(params.Dump());
+        REQUIRE(parsed.rabitq_avx2_3bit == value);
+        REQUIRE(parsed.reuse_split_query_computer == legacy);
+    }
+    SECTION("Override query computer reuse") {
+        params["pyramid"]["reuse_split_query_computer"].SetBool(value);
+        const auto parsed = vsag::PyramidSearchParameters::FromJson(params.Dump());
+        REQUIRE(parsed.rabitq_avx2_3bit == legacy);
+        REQUIRE(parsed.reuse_split_query_computer == value);
+    }
 }
 
 TEST_CASE("Pyramid parses hops limit search parameter", "[ut][PyramidParameters]") {

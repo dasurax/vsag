@@ -63,6 +63,7 @@ public:
     int range_search_limit_size{-1};
     int64_t parallel_search_thread_count{1};
     bool enable_rabitq_one_bit_search{false};
+    bool rabitq_avx2_3bit{false};
     SearchDistanceBatchFunc distance_batch_func{nullptr};
     uint64_t distance_batch_size{1};
     ComputerInterfacePtr rabitq_fused_computer{nullptr};
