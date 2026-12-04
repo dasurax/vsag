@@ -743,7 +743,7 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
             "ef_search": 100
         }
     })");
-    REQUIRE_FALSE(default_params.rabitq_avx2_3bit);
+    REQUIRE(default_params.rabitq_kernel == vsag::simd::RaBitQQueryKernel::Default);
     REQUIRE_FALSE(default_params.reuse_split_query_computer);
     REQUIRE_FALSE(default_params.has_rabitq_one_bit_search);
     REQUIRE_FALSE(default_params.rabitq_one_bit_search);
@@ -756,7 +756,7 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
             "rabitq_error_rate": 2.5
         }
     })");
-    REQUIRE(explicit_params.rabitq_avx2_3bit);
+    REQUIRE(explicit_params.rabitq_kernel == vsag::simd::RaBitQQueryKernel::ThreeBit);
     REQUIRE(explicit_params.reuse_split_query_computer);
     REQUIRE(explicit_params.has_rabitq_one_bit_search);
     REQUIRE_FALSE(explicit_params.rabitq_one_bit_search);
@@ -772,6 +772,7 @@ TEST_CASE("Pyramid parses RaBitQ split search parameters", "[ut][PyramidParamete
 
 TEST_CASE("Pyramid split query switches override their own defaults",
           "[ut][PyramidParameters][split_query]") {
+    using Kernel = vsag::simd::RaBitQQueryKernel;
     const bool legacy = GENERATE(false, true);
     const bool value = GENERATE(false, true);
     auto params = vsag::JsonType::Parse(R"({"pyramid":{"ef_search":100}})");
@@ -779,13 +780,20 @@ TEST_CASE("Pyramid split query switches override their own defaults",
     SECTION("Override the kernel") {
         params["pyramid"]["rabitq_avx2_3bit"].SetBool(value);
         const auto parsed = vsag::PyramidSearchParameters::FromJson(params.Dump());
-        REQUIRE(parsed.rabitq_avx2_3bit == value);
+        REQUIRE(parsed.rabitq_kernel == (value ? Kernel::ThreeBit : Kernel::Default));
+        REQUIRE(parsed.reuse_split_query_computer == legacy);
+    }
+    SECTION("The general kernel option overrides the three-bit option") {
+        params["pyramid"]["rabitq_avx2_3bit"].SetBool(not value);
+        params["pyramid"]["rabitq_avx2_kernel"].SetBool(value);
+        const auto parsed = vsag::PyramidSearchParameters::FromJson(params.Dump());
+        REQUIRE(parsed.rabitq_kernel == (value ? Kernel::SmallBits : Kernel::Default));
         REQUIRE(parsed.reuse_split_query_computer == legacy);
     }
     SECTION("Override query computer reuse") {
         params["pyramid"]["reuse_split_query_computer"].SetBool(value);
         const auto parsed = vsag::PyramidSearchParameters::FromJson(params.Dump());
-        REQUIRE(parsed.rabitq_avx2_3bit == legacy);
+        REQUIRE(parsed.rabitq_kernel == (legacy ? Kernel::ThreeBit : Kernel::Default));
         REQUIRE(parsed.reuse_split_query_computer == value);
     }
 }

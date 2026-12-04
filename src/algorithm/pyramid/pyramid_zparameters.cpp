@@ -588,16 +588,16 @@ PyramidSearchParameters::FromJson(const std::string& json_string) {
                                    std::numeric_limits<uint32_t>::max()));
         obj.hops_limit = static_cast<uint32_t>(hops_limit);
     }
-    const auto pyramid = params[INDEX_PYRAMID];
-    // The original switch supplies the default for each independently overridable option.
-    const bool optimize_split_query =
-        pyramid.Contains("optimize_split_query") and pyramid["optimize_split_query"].GetBool();
-    obj.rabitq_avx2_3bit = pyramid.Contains("rabitq_avx2_3bit")
-                               ? pyramid["rabitq_avx2_3bit"].GetBool()
-                               : optimize_split_query;
-    obj.reuse_split_query_computer = pyramid.Contains("reuse_split_query_computer")
-                                         ? pyramid["reuse_split_query_computer"].GetBool()
-                                         : optimize_split_query;
+    const auto& pyramid = *params[INDEX_PYRAMID].GetInnerJson();
+    const bool combined = pyramid.value("optimize_split_query", false);
+    obj.reuse_split_query_computer = pyramid.value("reuse_split_query_computer", combined);
+    if (pyramid.contains("rabitq_avx2_kernel")) {
+        obj.rabitq_kernel = pyramid.at("rabitq_avx2_kernel").get<bool>()
+                                ? simd::RaBitQQueryKernel::SmallBits
+                                : simd::RaBitQQueryKernel::Default;
+    } else if (pyramid.value("rabitq_avx2_3bit", combined)) {
+        obj.rabitq_kernel = simd::RaBitQQueryKernel::ThreeBit;
+    }
     if (params[INDEX_PYRAMID].Contains(PYRAMID_PARAMETER_RABITQ_ONE_BIT_SEARCH)) {
         obj.has_rabitq_one_bit_search = true;
         obj.rabitq_one_bit_search =

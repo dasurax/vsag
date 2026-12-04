@@ -353,6 +353,8 @@ TEST_CASE("RaBitQ FP32-BQ SIMD Compute Codes", "[ut][simd]") {
 }
 
 TEST_CASE("RaBitQ FP32-BQ SIMD preserves raw and signed tail products", "[ut][simd]") {
+    using Kernel = vsag::simd::RaBitQQueryKernel;
+    vsag::simd::ScopedRaBitQQueryKernel kernel(GENERATE(Kernel::Default, Kernel::SmallBits));
     // Cover every remainder of the NEON 12/8/4-element loops, including dim=70
     // used by the residual original-query full-factor regression.
     for (uint64_t dim = 0; dim <= 80; ++dim) {
@@ -428,9 +430,13 @@ TEST_CASE("RaBitQ FP32-BQ SIMD Batch4 Compute Codes", "[ut][simd]") {
             check_result(result);
         }
         if (SimdStatus::SupportAVX2()) {
-            avx2::RaBitQFloatBinaryIPBatch4(
-                query.data(), bits1, bits2, bits3, bits4, dim, inv_sqrt_d, result);
-            check_result(result);
+            using Kernel = vsag::simd::RaBitQQueryKernel;
+            for (auto mode : {Kernel::Default, Kernel::SmallBits}) {
+                vsag::simd::ScopedRaBitQQueryKernel kernel(mode);
+                avx2::RaBitQFloatBinaryIPBatch4(
+                    query.data(), bits1, bits2, bits3, bits4, dim, inv_sqrt_d, result);
+                check_result(result);
+            }
         }
         if (SimdStatus::SupportAVX512()) {
             avx512::RaBitQFloatBinaryIPBatch4(
@@ -827,13 +833,17 @@ TEST_CASE("RaBitQ FP32 two-bit centered SIMD Batch4 Compute Codes", "[ut][simd]"
             check_one(sve::RaBitQFloatTwoBitCenteredIP, bits4, expected[3]);
         }
         if (SimdStatus::SupportAVX2()) {
-            avx2::RaBitQFloatTwoBitCenteredIPBatch4(
-                query.data(), bits1, bits2, bits3, bits4, dim, result);
-            check_result(result);
-            check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits1, expected[0]);
-            check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits2, expected[1]);
-            check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits3, expected[2]);
-            check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits4, expected[3]);
+            using Kernel = vsag::simd::RaBitQQueryKernel;
+            for (auto mode : {Kernel::Default, Kernel::SmallBits}) {
+                vsag::simd::ScopedRaBitQQueryKernel kernel(mode);
+                avx2::RaBitQFloatTwoBitCenteredIPBatch4(
+                    query.data(), bits1, bits2, bits3, bits4, dim, result);
+                check_result(result);
+                check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits1, expected[0]);
+                check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits2, expected[1]);
+                check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits3, expected[2]);
+                check_one(avx2::RaBitQFloatTwoBitCenteredIP, bits4, expected[3]);
+            }
         }
         if (SimdStatus::SupportAVX512()) {
             avx512::RaBitQFloatTwoBitCenteredIPBatch4(
@@ -930,8 +940,9 @@ TEST_CASE("RaBitQ FP32 three-bit centered SIMD Batch4 Compute Codes", "[ut][simd
             check_one(sve::RaBitQFloatThreeBitCenteredIP, bits4, expected[3]);
         }
         if (SimdStatus::SupportAVX2()) {
-            for (const bool enabled : {false, true}) {
-                vsag::simd::ScopedThreeBitQueryKernel kernel(enabled);
+            using Kernel = vsag::simd::RaBitQQueryKernel;
+            for (auto mode : {Kernel::Default, Kernel::SmallBits}) {
+                vsag::simd::ScopedRaBitQQueryKernel kernel(mode);
                 avx2::RaBitQFloatThreeBitCenteredIPBatch4(
                     query.data(), bits1, bits2, bits3, bits4, dim, result);
                 check_result(result);

@@ -2675,10 +2675,11 @@ private:
 
 TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN interfaces",
           "[ut][pyramid][split_query]") {
+    const int bits = GENERATE(1, 2, 3);
     const bool root = GENERATE(false, true);
     const bool use_kernel = GENERATE(false, true);
     const bool reuse_computer = GENERATE(false, true);
-    CAPTURE(root, use_kernel, reuse_computer);
+    CAPTURE(bits, root, use_kernel, reuse_computer);
     constexpr int64_t dim = 64;
     constexpr int64_t count = 128;
     vsag::IndexCommonParam common;
@@ -2690,10 +2691,11 @@ TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN
     common.thread_pool_ = std::make_shared<vsag::SafeThreadPool>(pool);
     auto config = vsag::JsonType::Parse(R"({
         "base_quantization_type":"rabitq", "precise_quantization_type":"rabitq",
-        "rabitq_bits_per_dim_base":3, "rabitq_bits_per_dim_precise":5,
         "rabitq_bits_per_dim_query":32, "use_reorder":true, "index_min_size":8,
         "max_degree":12, "ef_construction":64, "build_thread_count":1
     })");
+    config["rabitq_bits_per_dim_base"].SetInt(bits);
+    config["rabitq_bits_per_dim_precise"].SetInt(8 - bits);
     vsag::Pyramid index(vsag::Pyramid::CheckAndMappingExternalParam(config, common), common);
     auto vectors = fixtures::generate_vectors(count, dim, true, 42);
     std::vector<int64_t> ids(count);
@@ -2722,7 +2724,7 @@ TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN
     std::atomic<bool> wrong_kernel{false};
     auto filter = std::make_shared<PyramidTestFilter>([&](int64_t) {
         filter_called = true;
-        if (vsag::simd::ScopedThreeBitQueryKernel::Enabled() != use_kernel) {
+        if (vsag::simd::ScopedRaBitQQueryKernel::Enabled(bits) != use_kernel) {
             wrong_kernel = true;
         }
         return true;
@@ -2732,7 +2734,7 @@ TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN
         params["pyramid"]["parallelism"].SetInt(workers);
         auto baseline = index.KnnSearch(query, 8, params.Dump(), nullptr);
         REQUIRE(baseline->GetDim() == 8);
-        params["pyramid"]["rabitq_avx2_3bit"].SetBool(use_kernel);
+        params["pyramid"]["rabitq_avx2_kernel"].SetBool(use_kernel);
         params["pyramid"]["reuse_split_query_computer"].SetBool(reuse_computer);
         vsag::SearchRequest req;
         req.query_ = query;
@@ -2751,7 +2753,7 @@ TEST_CASE("Pyramid split query optimization preserves ranked results on both KNN
         }
         REQUIRE(filter_called.load());
         REQUIRE_FALSE(wrong_kernel.load());
-        REQUIRE_FALSE(vsag::simd::ScopedThreeBitQueryKernel::Enabled());
+        REQUIRE_FALSE(vsag::simd::ScopedRaBitQQueryKernel::Enabled(bits));
         if (not root and workers == 2) {
             REQUIRE(pool->submitted > 0);
         }

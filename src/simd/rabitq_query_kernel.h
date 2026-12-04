@@ -17,28 +17,31 @@
 
 namespace vsag::simd {
 
+enum class RaBitQQueryKernel { Default, ThreeBit, SmallBits };
+
 // Pyramid routing can move a request to a worker thread. Scope the kernel selection
 // at both entry points and restore the caller's selection on return or exception.
-class ScopedThreeBitQueryKernel {
+class ScopedRaBitQQueryKernel {
 public:
-    explicit ScopedThreeBitQueryKernel(bool enabled) : previous_(enabled_) {
-        enabled_ = enabled;
+    explicit ScopedRaBitQQueryKernel(RaBitQQueryKernel kernel) : previous_(current_) {
+        current_ = kernel;
     }
-    ~ScopedThreeBitQueryKernel() {
-        enabled_ = previous_;
+    ~ScopedRaBitQQueryKernel() {
+        current_ = previous_;
     }
-    ScopedThreeBitQueryKernel(const ScopedThreeBitQueryKernel&) = delete;
-    ScopedThreeBitQueryKernel&
-    operator=(const ScopedThreeBitQueryKernel&) = delete;
+    ScopedRaBitQQueryKernel(const ScopedRaBitQQueryKernel&) = delete;
+    ScopedRaBitQQueryKernel&
+    operator=(const ScopedRaBitQQueryKernel&) = delete;
 
     [[nodiscard]] static bool
-    Enabled() {
-        return enabled_;
+    Enabled(unsigned bits) {
+        return bits == 3 ? current_ != RaBitQQueryKernel::Default
+                         : (bits == 1 or bits == 2) and current_ == RaBitQQueryKernel::SmallBits;
     }
 
 private:
-    inline static thread_local bool enabled_{false};
-    bool previous_;
+    inline static thread_local RaBitQQueryKernel current_{RaBitQQueryKernel::Default};
+    RaBitQQueryKernel previous_;
 };
 
 }  // namespace vsag::simd

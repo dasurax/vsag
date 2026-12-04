@@ -48,55 +48,83 @@ namespace vsag::avx2 {
 namespace {
 
 #if defined(ENABLE_AVX2)
-constexpr std::array<uint64_t, 256>
+struct BitExpandLut {
+    std::array<uint64_t, 256> bytes{};
+    alignas(32) std::array<std::array<uint32_t, 8>, 256> signs{};
+};
+
+constexpr BitExpandLut
 MakeBitExpandLut() {
-    std::array<uint64_t, 256> result{};
-    for (uint64_t value = 0; value < result.size(); ++value) {
+    BitExpandLut result;
+    for (uint64_t value = 0; value < result.bytes.size(); ++value) {
         for (uint64_t lane = 0; lane < 8; ++lane) {
-            result[value] |= ((value >> lane) & 1ULL) << (lane * 8);
+            const auto bit = (value >> lane) & 1U;
+            result.bytes[value] |= bit << (lane * 8);
+            result.signs[value][lane] = static_cast<uint32_t>(bit) << 31U;
         }
     }
     return result;
 }
 
 constexpr auto kBitExpandLut = MakeBitExpandLut();
-static_assert(kBitExpandLut[0x01] == 0x0000000000000001ULL);
-static_assert(kBitExpandLut[0x80] == 0x0100000000000000ULL);
-static_assert(kBitExpandLut[0xA5] == 0x0100010000010001ULL);
+static_assert(kBitExpandLut.bytes[0x01] == 0x0000000000000001ULL);
+static_assert(kBitExpandLut.bytes[0x80] == 0x0100000000000000ULL);
+static_assert(kBitExpandLut.bytes[0xA5] == 0x0100010000010001ULL);
 
-// Expand three bit planes into eight 0..7 bytes, then center them at zero.
-// Bits in the first plane carry the most significant weight.
-template <uint64_t Count>
-inline void
-ThreeBitCenteredIPAligned(const float* query,
-                          const std::array<const uint8_t*, Count>& codes,
-                          uint64_t dim,
-                          float* results) {
+template <unsigned Bits>
+inline __m256
+SmallBitWeights(const uint8_t* plane, uint64_t stride, float inv_sqrt_d) {
+    if constexpr (Bits == 1) {
+        const auto* masks = kBitExpandLut.signs[*plane].data();
+        const auto signs =
+            _mm256_castsi256_ps(_mm256_load_si256(reinterpret_cast<const __m256i*>(masks)));
+        // Match the binary IP scale boundary. A set bit flips -scale to +scale.
+        return inv_sqrt_d >= 1e-3F
+                   ? _mm256_xor_ps(_mm256_set1_ps(-inv_sqrt_d), signs)
+                   : _mm256_blendv_ps(_mm256_setzero_ps(), _mm256_set1_ps(1.0F), signs);
+    } else {
+        // The first plane holds the most significant bit in each byte.
+        uint64_t packed = 0;
+        for (unsigned b = 0; b < Bits; ++b) {
+            packed |= kBitExpandLut.bytes[plane[b * stride]] << (Bits - 1 - b);
+        }
+        const auto bytes = _mm_cvtsi64_si128(static_cast<int64_t>(packed));
+        const auto lanes = _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(bytes));
+        return _mm256_sub_ps(lanes, _mm256_set1_ps(0.5F * ((1U << Bits) - 1)));
+    }
+}
+
+// Keep eight FP32 accumulators per candidate and the original reduction order.
+template <unsigned Bits, uint64_t Count>
+inline bool
+TrySmallBitIP(const float* query,
+              const std::array<const uint8_t*, Count>& codes,
+              uint64_t dim,
+              float* results,
+              float inv_sqrt_d = 0.0F) {
+    if (dim % 8 != 0 or not simd::ScopedRaBitQQueryKernel::Enabled(Bits)) {
+        return false;
+    }
     using Traits = simd::RaBitQTraits<simd::Avx2RaBitQTag>;
     const uint64_t stride = dim / 8;
     __m256 sums[Count]{};
-    const auto center = _mm256_set1_ps(3.5F);
     for (uint64_t group = 0; group < stride; ++group) {
-        const auto query_lanes = _mm256_loadu_ps(query + 8 * group);
+        const auto query_lanes = Traits::load(query + 8 * group);
         for (uint64_t i = 0; i < Count; ++i) {
-            const auto* plane = codes[i] + group;
-            const uint64_t packed = (kBitExpandLut[plane[0]] << 2U) |
-                                    (kBitExpandLut[plane[stride]] << 1U) |
-                                    kBitExpandLut[plane[2 * stride]];
-            const auto bytes = _mm_cvtsi64_si128(static_cast<int64_t>(packed));
-            const auto lanes = _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(bytes));
-            sums[i] = Traits::fmadd(_mm256_sub_ps(lanes, center), query_lanes, sums[i]);
+            const auto weights = SmallBitWeights<Bits>(codes[i] + group, stride, inv_sqrt_d);
+            sums[i] = Traits::fmadd(weights, query_lanes, sums[i]);
         }
     }
     for (uint64_t i = 0; i < Count; ++i) {
         results[i] = Traits::reduce_add(sums[i]);
     }
+    return true;
 }
 
 inline __m128i
 ExpandCompactSupplementTopBits(const uint8_t* plane, uint64_t group, uint32_t bit) {
-    const uint64_t low = kBitExpandLut[plane[group * 2U]] << bit;
-    const uint64_t high = kBitExpandLut[plane[group * 2U + 1U]] << bit;
+    const uint64_t low = kBitExpandLut.bytes[plane[group * 2U]] << bit;
+    const uint64_t high = kBitExpandLut.bytes[plane[group * 2U + 1U]] << bit;
     return _mm_set_epi64x(static_cast<int64_t>(high), static_cast<int64_t>(low));
 }
 
@@ -1194,6 +1222,10 @@ RaBitQPackScalarToSplitCode(const uint8_t* scalar_codes,
 float
 RaBitQFloatBinaryIP(const float* vector, const uint8_t* bits, uint64_t dim, float inv_sqrt_d) {
 #if defined(ENABLE_AVX2)
+    float result;
+    if (TrySmallBitIP<1, 1>(vector, {bits}, dim, &result, inv_sqrt_d)) {
+        return result;
+    }
     return simd::RaBitQFloatBinaryIPImpl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
         vector, bits, dim, inv_sqrt_d, &avx::RaBitQFloatBinaryIP);
 #else
@@ -1211,6 +1243,9 @@ RaBitQFloatBinaryIPBatch4(const float* vector,
                           float inv_sqrt_d,
                           float* results) {
 #if defined(ENABLE_AVX2)
+    if (TrySmallBitIP<1, 4>(vector, {bits1, bits2, bits3, bits4}, dim, results, inv_sqrt_d)) {
+        return;
+    }
     simd::RaBitQFloatBinaryIPBatch4Impl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
         vector,
         bits1,
@@ -1310,6 +1345,10 @@ RaBitQFloatThreeBitIPBatch4(const float* vector,
 float
 RaBitQFloatTwoBitCenteredIP(const float* vector, const uint8_t* bits, uint64_t dim) {
 #if defined(ENABLE_AVX2)
+    float result;
+    if (TrySmallBitIP<2, 1>(vector, {bits}, dim, &result)) {
+        return result;
+    }
     return simd::RaBitQFloatTwoBitCenteredIPImpl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
         vector, bits, dim, &generic::RaBitQFloatTwoBitCenteredIP);
 #else
@@ -1326,6 +1365,9 @@ RaBitQFloatTwoBitCenteredIPBatch4(const float* vector,
                                   uint64_t dim,
                                   float* results) {
 #if defined(ENABLE_AVX2)
+    if (TrySmallBitIP<2, 4>(vector, {bits1, bits2, bits3, bits4}, dim, results)) {
+        return;
+    }
     simd::RaBitQFloatTwoBitCenteredIPBatch4Impl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
         vector,
         bits1,
@@ -1343,9 +1385,8 @@ RaBitQFloatTwoBitCenteredIPBatch4(const float* vector,
 float
 RaBitQFloatThreeBitCenteredIP(const float* vector, const uint8_t* bits, uint64_t dim) {
 #if defined(ENABLE_AVX2)
-    if (dim % 8 == 0 and simd::ScopedThreeBitQueryKernel::Enabled()) {
-        float result = 0.0F;
-        ThreeBitCenteredIPAligned<1>(vector, {bits}, dim, &result);
+    float result;
+    if (TrySmallBitIP<3, 1>(vector, {bits}, dim, &result)) {
         return result;
     }
     return simd::RaBitQFloatThreeBitCenteredIPImpl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
@@ -1364,8 +1405,7 @@ RaBitQFloatThreeBitCenteredIPBatch4(const float* vector,
                                     uint64_t dim,
                                     float* results) {
 #if defined(ENABLE_AVX2)
-    if (dim % 8 == 0 and simd::ScopedThreeBitQueryKernel::Enabled()) {
-        ThreeBitCenteredIPAligned<4>(vector, {bits1, bits2, bits3, bits4}, dim, results);
+    if (TrySmallBitIP<3, 4>(vector, {bits1, bits2, bits3, bits4}, dim, results)) {
         return;
     }
     simd::RaBitQFloatThreeBitCenteredIPBatch4Impl<simd::RaBitQTraits<simd::Avx2RaBitQTag>>(
@@ -1571,7 +1611,7 @@ RaBitQFloatSupplementCodeIP(const float* vector,
         uint64_t packed_codes = 0;
         for (uint32_t bit = 0; bit < supplement_bits; ++bit) {
             const auto* plane = supplement_code + static_cast<uint64_t>(bit) * plane_bytes;
-            packed_codes |= kBitExpandLut[plane[byte_idx]] << bit;
+            packed_codes |= kBitExpandLut.bytes[plane[byte_idx]] << bit;
         }
         const auto packed = _mm_cvtsi64_si128(static_cast<int64_t>(packed_codes));
         const auto code = _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(packed));

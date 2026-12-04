@@ -469,13 +469,10 @@ private:
     /// Execute search across hierarchies and return results as a Dataset.
     DatasetPtr
     search_impl(const DatasetPtr& query,
-                const SearchFunc& search_func,
+                const PyramidSearchParameters& parsed_param,
                 InnerSearchParam& search_param,
                 int64_t final_topk,
-                std::optional<int64_t> reorder_candidate_limit,
-                QueryContext& ctx,
-                const std::string& hierarchy_name,
-                const DistanceRecordVector* rabitq_lower_bound_candidates = nullptr) const;
+                QueryContext ctx) const;
 
     InnerSearchParam
     create_knn_search_param(const PyramidSearchParameters& parsed_param,
@@ -653,8 +650,7 @@ private:
                 const FlattenInterfacePtr& codes,
                 QueryContext& ctx,
                 uint64_t subindex_ef_search,
-                DistanceRecordVector* rabitq_lower_bound_candidates = nullptr,
-                std::atomic_flag* parallel_pool_claimed = nullptr) const;
+                DistanceRecordVector* rabitq_lower_bound_candidates = nullptr) const;
 
     [[nodiscard]] bool
     has_precise_reorder() const {

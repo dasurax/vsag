@@ -170,8 +170,6 @@ Pyramid::create_knn_search_param(const PyramidSearchParameters& parsed_param,
     search_param.distance_threshold = threshold;
     search_param.enable_reorder = use_reorder_;
     search_param.search_mode = KNN_SEARCH;
-    search_param.rabitq_avx2_3bit =
-        parsed_param.rabitq_avx2_3bit and use_reorder_ and base_codes_->SupportSplitCodeStorage();
     search_param.parallel_search_thread_count = parsed_param.parallel_search_thread_count;
     search_param.enable_rabitq_one_bit_search = parsed_param.has_rabitq_one_bit_search
                                                     ? parsed_param.rabitq_one_bit_search
@@ -1071,51 +1069,7 @@ Pyramid::KnnSearch(const DatasetPtr& query,
     auto parsed_param = PyramidSearchParameters::FromJson(parameters);
     ctx.rabitq_error_rate = parsed_param.rabitq_error_rate;
     auto search_param = this->create_knn_search_param(parsed_param, k, filter, threshold);
-    // Split-code reranking uses the same cell and query as graph traversal.
-    std::optional<QueryComputerPool> computer_pool;
-    if (parsed_param.reuse_split_query_computer and use_reorder_ and
-        base_codes_->SupportSplitCodeStorage()) {
-        ctx.computer_pool = &computer_pool.emplace(get_data(query), &stats);
-    }
-    std::atomic_flag parallel_pool_claimed = ATOMIC_FLAG_INIT;
-    const auto reorder_candidate_limit =
-        get_reorder_candidate_limit(use_reorder_, parsed_param.topk_factor, k, search_param.ef);
-    const bool collect_rabitq_lower_bounds = search_param.enable_rabitq_one_bit_search and
-                                             use_reorder_ and
-                                             base_codes_->SupportSplitCodeStorage();
-    std::string hierarchy_name =
-        parsed_param.hierarchies.empty() ? "" : parsed_param.hierarchies[0];
-    DistanceRecordVector rabitq_lower_bound_candidates(allocator_);
-    std::mutex rabitq_lower_bound_mutex;
-    SearchFunc search_func = [&](const IndexNode* node, const VisitedListPtr& vl) {
-        DistanceRecordVector local_candidates(allocator_);
-        auto* candidates = collect_rabitq_lower_bounds ? &local_candidates : nullptr;
-        auto result = this->search_node(node,
-                                        vl,
-                                        search_param,
-                                        query,
-                                        base_codes_,
-                                        ctx,
-                                        parsed_param.subindex_ef_search,
-                                        candidates,
-                                        &parallel_pool_claimed);
-        if (candidates != nullptr and not candidates->empty()) {
-            std::lock_guard lock(rabitq_lower_bound_mutex);
-            rabitq_lower_bound_candidates.insert(
-                rabitq_lower_bound_candidates.end(), candidates->begin(), candidates->end());
-        }
-        return result;
-    };
-
-    auto result =
-        this->search_impl(query,
-                          search_func,
-                          search_param,
-                          k,
-                          reorder_candidate_limit,
-                          ctx,
-                          hierarchy_name,
-                          collect_rabitq_lower_bounds ? &rabitq_lower_bound_candidates : nullptr);
+    auto result = search_impl(query, parsed_param, search_param, k, ctx);
     result->Statistics(stats.Dump());
     return FilterDatasetByThreshold(result, threshold, allocator_, k);
 }
@@ -1155,41 +1109,7 @@ Pyramid::RangeSearch(const DatasetPtr& query,
     }
 
     search_param.is_inner_id_allowed = this->create_search_filter(filter);
-    const bool collect_rabitq_lower_bounds = search_param.enable_rabitq_one_bit_search and
-                                             use_reorder_ and
-                                             base_codes_->SupportSplitCodeStorage();
-    std::string hierarchy_name =
-        parsed_param.hierarchies.empty() ? "" : parsed_param.hierarchies[0];
-    DistanceRecordVector rabitq_lower_bound_candidates(allocator_);
-    std::mutex rabitq_lower_bound_mutex;
-    SearchFunc search_func = [&](const IndexNode* node, const VisitedListPtr& vl) {
-        DistanceRecordVector local_candidates(allocator_);
-        auto* candidates = collect_rabitq_lower_bounds ? &local_candidates : nullptr;
-        auto result = this->search_node(node,
-                                        vl,
-                                        search_param,
-                                        query,
-                                        base_codes_,
-                                        ctx,
-                                        parsed_param.subindex_ef_search,
-                                        candidates);
-        if (candidates != nullptr and not candidates->empty()) {
-            std::lock_guard lock(rabitq_lower_bound_mutex);
-            rabitq_lower_bound_candidates.insert(
-                rabitq_lower_bound_candidates.end(), candidates->begin(), candidates->end());
-        }
-        return result;
-    };
-
-    auto result =
-        this->search_impl(query,
-                          search_func,
-                          search_param,
-                          search_param.topk,
-                          std::nullopt,
-                          ctx,
-                          hierarchy_name,
-                          collect_rabitq_lower_bounds ? &rabitq_lower_bound_candidates : nullptr);
+    auto result = search_impl(query, parsed_param, search_param, search_param.topk, ctx);
     auto filtered = FilterDatasetByThreshold(result, radius, allocator_);
     // Keep traversal slack internal, including after precise reorder.
     filtered->Statistics(stats.Dump());
@@ -1222,12 +1142,6 @@ Pyramid::SearchWithRequest(const SearchRequest& request) const {
                    "Pyramid SearchWithRequest does not support attribute filters");
 
     auto parsed_param = PyramidSearchParameters::FromJson(request.params_str_);
-    std::optional<QueryComputerPool> computer_pool;
-    if (is_knn and parsed_param.reuse_split_query_computer and use_reorder_ and
-        base_codes_->SupportSplitCodeStorage()) {
-        ctx.computer_pool = &computer_pool.emplace(get_data(query), &stats);
-    }
-    std::atomic_flag parallel_pool_claimed = ATOMIC_FLAG_INIT;
     ctx.rabitq_error_rate = parsed_param.rabitq_error_rate;
     const auto request_filter = create_request_filter(request);
     InnerSearchParam search_param;
@@ -1301,47 +1215,8 @@ Pyramid::SearchWithRequest(const SearchRequest& request) const {
         ctx.reasoning_ctx = reasoning_ctx.get();
     }
 
-    const bool collect_rabitq_lower_bounds = search_param.enable_rabitq_one_bit_search and
-                                             use_reorder_ and
-                                             base_codes_->SupportSplitCodeStorage();
-    DistanceRecordVector rabitq_lower_bound_candidates(ctx.alloc);
-    std::mutex rabitq_lower_bound_mutex;
-    SearchFunc search_func = [&](const IndexNode* node, const VisitedListPtr& vl) {
-        DistanceRecordVector local_candidates(ctx.alloc);
-        auto* candidates = collect_rabitq_lower_bounds ? &local_candidates : nullptr;
-        auto node_result = this->search_node(node,
-                                             vl,
-                                             search_param,
-                                             query,
-                                             base_codes_,
-                                             ctx,
-                                             parsed_param.subindex_ef_search,
-                                             candidates,
-                                             &parallel_pool_claimed);
-        if (candidates != nullptr && not candidates->empty()) {
-            std::lock_guard lock(rabitq_lower_bound_mutex);
-            rabitq_lower_bound_candidates.insert(
-                rabitq_lower_bound_candidates.end(), candidates->begin(), candidates->end());
-        }
-        return node_result;
-    };
-
-    std::string hierarchy_name =
-        parsed_param.hierarchies.empty() ? "" : parsed_param.hierarchies[0];
     const auto final_topk = is_knn ? request.topk_ : search_param.topk;
-    const auto reorder_candidate_limit =
-        is_knn ? get_reorder_candidate_limit(
-                     use_reorder_, parsed_param.topk_factor, request.topk_, search_param.ef)
-               : std::optional<int64_t>{};
-    auto result =
-        this->search_impl(query,
-                          search_func,
-                          search_param,
-                          final_topk,
-                          reorder_candidate_limit,
-                          ctx,
-                          hierarchy_name,
-                          collect_rabitq_lower_bounds ? &rabitq_lower_bound_candidates : nullptr);
+    auto result = search_impl(query, parsed_param, search_param, final_topk, ctx);
     if (is_knn) {
         result = FilterDatasetByThreshold(result, request.threshold_, ctx.alloc, request.topk_);
     } else {
@@ -1403,14 +1278,12 @@ Pyramid::search_fused_root(const IndexNode& root,
 
 DatasetPtr
 Pyramid::search_impl(const DatasetPtr& query,
-                     const SearchFunc& search_func,
+                     const PyramidSearchParameters& parsed_param,
                      InnerSearchParam& search_param,
                      int64_t final_topk,
-                     std::optional<int64_t> reorder_candidate_limit,
-                     QueryContext& ctx,
-                     const std::string& hierarchy_name,
-                     const DistanceRecordVector* rabitq_lower_bound_candidates) const {
-    simd::ScopedThreeBitQueryKernel kernel(search_param.rabitq_avx2_3bit);
+                     QueryContext ctx) const {
+    const auto hierarchy_name =
+        parsed_param.hierarchies.empty() ? "" : parsed_param.hierarchies.front();
     auto h_iter = hierarchies_.find(hierarchy_name);
     CHECK_ARGUMENT(h_iter != hierarchies_.end(),
                    fmt::format("unknown hierarchy name: '{}'", hierarchy_name));
@@ -1444,6 +1317,49 @@ Pyramid::search_impl(const DatasetPtr& query,
                        "query_path is required when level0 is not built");
     }
     CHECK_ARGUMENT(get_data(query) != nullptr, "query vectors is required");
+
+    const bool is_knn = search_param.search_mode == KNN_SEARCH;
+    const auto reorder_candidate_limit =
+        is_knn ? get_reorder_candidate_limit(
+                     use_reorder_, parsed_param.topk_factor, final_topk, search_param.ef)
+               : std::nullopt;
+    const bool split_reorder = use_reorder_ and base_codes_->SupportSplitCodeStorage();
+    const bool split_knn = is_knn and split_reorder;
+    const auto kernel = split_knn ? parsed_param.rabitq_kernel : simd::RaBitQQueryKernel::Default;
+    simd::ScopedRaBitQQueryKernel query_kernel(kernel);
+    std::optional<QueryComputerPool> computer_pool;
+    if (split_knn and parsed_param.reuse_split_query_computer) {
+        ctx.computer_pool = &computer_pool.emplace(get_data(query), ctx.stats);
+    }
+
+    const bool collect_bounds = split_reorder and search_param.enable_rabitq_one_bit_search;
+    DistanceRecordVector bounds(ctx.alloc);
+    std::mutex bounds_mutex;
+    std::atomic_flag pool_claimed = ATOMIC_FLAG_INIT;
+    SearchFunc search_func = [&](const IndexNode* node, const VisitedListPtr& vl) {
+        simd::ScopedRaBitQQueryKernel node_kernel(kernel);
+        // Routing changes the distance phase. Only one parallel traversal may use the
+        // caller's computer pool before reranking, so keep the context local to each node.
+        auto node_ctx = ctx;
+        if (ctx.computer_pool and search_param.parallel_search_thread_count > 1 and
+            pool_claimed.test_and_set(std::memory_order_relaxed)) {
+            node_ctx.computer_pool = nullptr;
+        }
+        DistanceRecordVector local_bounds(ctx.alloc);
+        auto result = search_node(node,
+                                  vl,
+                                  search_param,
+                                  query,
+                                  base_codes_,
+                                  node_ctx,
+                                  parsed_param.subindex_ef_search,
+                                  collect_bounds ? &local_bounds : nullptr);
+        if (not local_bounds.empty()) {
+            std::lock_guard lock(bounds_mutex);
+            bounds.insert(bounds.end(), local_bounds.begin(), local_bounds.end());
+        }
+        return result;
+    };
 
     DistHeapPtr search_result = std::make_shared<StandardHeap<true, false>>(ctx.alloc, -1);
 
@@ -1487,7 +1403,7 @@ Pyramid::search_impl(const DatasetPtr& query,
             reorder_candidate_limit.has_value() ? final_topk : search_param.topk,
             ctx,
             nullptr,
-            rabitq_lower_bound_candidates);
+            collect_bounds ? &bounds : nullptr);
     }
 
     if (search_result->Empty()) {
@@ -4104,19 +4020,9 @@ Pyramid::search_node(const IndexNode* node,
                      const InnerSearchParam& search_param,
                      const DatasetPtr& query,
                      const FlattenInterfacePtr& codes,
-                     QueryContext& shared_ctx,
+                     QueryContext& ctx,
                      uint64_t subindex_ef_search,
-                     DistanceRecordVector* rabitq_lower_bound_candidates,
-                     std::atomic_flag* parallel_pool_claimed) const {
-    // Routing temporarily changes distance_phase, so each sub-graph needs its own context.
-    auto ctx = shared_ctx;
-    simd::ScopedThreeBitQueryKernel kernel(search_param.rabitq_avx2_3bit);
-    // Exactly one parallel traversal may populate the caller's pool before the join.
-    if (ctx.computer_pool != nullptr and parallel_pool_claimed != nullptr and
-        search_param.parallel_search_thread_count > 1 and
-        parallel_pool_claimed->test_and_set(std::memory_order_relaxed)) {
-        ctx.computer_pool = nullptr;
-    }
+                     DistanceRecordVector* rabitq_lower_bound_candidates) const {
     std::shared_lock lock(node->mutex_);
     DistHeapPtr results = nullptr;
     const auto* query_vector = get_data(query);
