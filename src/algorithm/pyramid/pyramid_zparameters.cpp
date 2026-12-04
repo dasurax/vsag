@@ -35,6 +35,10 @@
 namespace vsag {
 namespace {
 
+constexpr char PYRAMID_RABITQ_AVX2_KERNEL[] = "rabitq_avx2_kernel";
+constexpr char PYRAMID_RABITQ_AVX2_3BIT[] = "rabitq_avx2_3bit";
+constexpr char PYRAMID_REUSE_SPLIT_QUERY_COMPUTER[] = "reuse_split_query_computer";
+
 void
 validate_root_graph_type(const std::string& root_graph_type, const std::string& context) {
     CHECK_ARGUMENT(root_graph_type == PYRAMID_ROOT_GRAPH_TYPE_SINGLE_LAYER ||
@@ -588,14 +592,16 @@ PyramidSearchParameters::FromJson(const std::string& json_string) {
                                    std::numeric_limits<uint32_t>::max()));
         obj.hops_limit = static_cast<uint32_t>(hops_limit);
     }
-    const auto& pyramid = *params[INDEX_PYRAMID].GetInnerJson();
-    const bool combined = pyramid.value("optimize_split_query", false);
-    obj.reuse_split_query_computer = pyramid.value("reuse_split_query_computer", combined);
-    if (pyramid.contains("rabitq_avx2_kernel")) {
-        obj.rabitq_kernel = pyramid.at("rabitq_avx2_kernel").get<bool>()
+    const auto& pyramid = params[INDEX_PYRAMID];
+    if (pyramid.Contains(PYRAMID_REUSE_SPLIT_QUERY_COMPUTER)) {
+        obj.reuse_split_query_computer = pyramid[PYRAMID_REUSE_SPLIT_QUERY_COMPUTER].GetBool();
+    }
+    if (pyramid.Contains(PYRAMID_RABITQ_AVX2_KERNEL)) {
+        obj.rabitq_kernel = pyramid[PYRAMID_RABITQ_AVX2_KERNEL].GetBool()
                                 ? simd::RaBitQQueryKernel::SmallBits
                                 : simd::RaBitQQueryKernel::Default;
-    } else if (pyramid.value("rabitq_avx2_3bit", combined)) {
+    } else if (pyramid.Contains(PYRAMID_RABITQ_AVX2_3BIT) and
+               pyramid[PYRAMID_RABITQ_AVX2_3BIT].GetBool()) {
         obj.rabitq_kernel = simd::RaBitQQueryKernel::ThreeBit;
     }
     if (params[INDEX_PYRAMID].Contains(PYRAMID_PARAMETER_RABITQ_ONE_BIT_SEARCH)) {
