@@ -260,15 +260,17 @@ SindiV2SearchProfile::Dump(const SearchStatistics& statistics) const {
     json["sindi_v2_cpu_profile_enabled"].SetBool(profile_cpu);
     json["sindi_v2_parallel_rerank_reads"].SetBool(rerank_execution.resources != nullptr);
     if (profile_cpu) {
-        const bool compute_available =
-            worker_cpu_available and rerank_execution.worker_cpu_available;
+        const bool compute_available = worker_cpu_available and
+                                       rerank_execution.worker_cpu_available and
+                                       refinement_execution.worker_cpu_available;
         json["sindi_v2_caller_cpu_available"].SetBool(caller_cpu.available);
         json["sindi_v2_worker_cpu_available"].SetBool(compute_available);
         if (caller_cpu.available) {
             us("sindi_v2_caller_cpu_us", caller_cpu.nanoseconds);
         }
         if (compute_available) {
-            us("sindi_v2_worker_cpu_us", worker_cpu_ns + rerank_execution.worker_cpu_ns);
+            us("sindi_v2_worker_cpu_us",
+               worker_cpu_ns + rerank_execution.worker_cpu_ns + refinement_execution.worker_cpu_ns);
         }
     }
     if (enabled) {
@@ -300,13 +302,22 @@ SindiV2SearchProfile::Dump(const SearchStatistics& statistics) const {
             json["sindi_v2_slowest_window_postings"].SetUint64(slowest_window_postings);
         }
         us(parallel ? "sindi_v2_consume_sum_us" : "sindi_v2_consume_us", consume_ns);
+        us("sindi_v2_refinement_us", refinement_ns);
+        json["sindi_v2_refinement_candidates"].SetUint64(refinement_candidates);
+        json["sindi_v2_refinement_slots"].SetUint64(refinement_execution.granted);
+        json["sindi_v2_prefetch_slots"].SetUint64(prefetch_slots);
+        json["sindi_v2_prefetch_issued"].SetUint64(prefetch_issued);
+        json["sindi_v2_prefetch_scored"].SetUint64(prefetch_scored);
+        json["sindi_v2_prefetch_reused"].SetUint64(prefetch_reused);
+        us("sindi_v2_prefetch_wait_us", prefetch_wait_ns);
+        us("sindi_v2_prefetch_worker_us", prefetch_worker_ns);
         us("sindi_v2_rerank_us", rerank_ns);
         us("sindi_v2_output_us", output_ns);
         const auto total = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count());
         us("sindi_v2_total_us", total);
-        const auto accounted =
-            prepare_ns + batch_ns + (parallel ? 0 : consume_ns) + rerank_ns + output_ns;
+        const auto accounted = prepare_ns + batch_ns + (parallel ? 0 : consume_ns) + refinement_ns +
+                               rerank_ns + output_ns;
         us("sindi_v2_other_us", total > accounted ? total - accounted : 0);
         us("sindi_v2_rerank_read_us", rerank.read_ns);
         us("sindi_v2_rerank_read_sum_us", rerank_execution.read_sum_ns);

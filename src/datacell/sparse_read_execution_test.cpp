@@ -14,6 +14,7 @@
 
 #include "impl/searcher/search_execution_context.h"
 #include "impl/searcher/search_execution_demand.h"
+#include "io/policy/libaio_batch_read.h"
 #include "unittest.h"
 #include "vsag/engine.h"
 #if HAVE_LIBAIO
@@ -25,12 +26,18 @@ TEST_CASE("Sparse read execution preserves range coverage and releases admission
           "[ut][SparseReadExecution]") {
     const uint32_t background_workers = GENERATE(0U, 3U);
     const auto release = GENERATE(SearchExecutionRelease::PHASE, SearchExecutionRelease::TASK);
+    const bool wide = GENERATE(false, true);
+    ScopedLargeBatchRead batch_policy(wide);
     SearchExecutionContext resources(background_workers, release);
     SparseReadExecution execution;
     execution.resources = &resources;
     execution.requested = 4;
     std::array<std::atomic<uint32_t>, 301> visits{};
+    std::atomic<bool> policy_matches{true};
     ReadSparseRanges(execution, visits.size(), [&](uint64_t first, uint64_t count) {
+        if (ScopedLargeBatchRead::Enabled() != wide) {
+            policy_matches = false;
+        }
         for (uint64_t i = first; i < first + count; ++i) {
             ++visits[i];
         }
@@ -40,6 +47,11 @@ TEST_CASE("Sparse read execution preserves range coverage and releases admission
     }
     REQUIRE(resources.busy == 0);
     REQUIRE(resources.callers == 0);
+    REQUIRE(policy_matches.load());
+    if (resources.pool) {
+        REQUIRE_FALSE(
+            resources.pool->GeneralEnqueue([] { return ScopedLargeBatchRead::Enabled(); }).get());
+    }
     REQUIRE(execution.read_sum_ns == 0);
     REQUIRE(execution.worker_cpu_ns == 0);
 #if HAVE_LIBAIO

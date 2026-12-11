@@ -89,6 +89,7 @@ Build parameters live under `index_param`. `dim` is a **top-level** field, not a
 | `remap_term_ids` | bool | `false` | Compact sparse or widely separated external term IDs. |
 | `avg_doc_term_length` | int | `100` | Memory-estimation hint only. |
 | `immutable` | bool | `false` | Select the compact read-only in-memory term DataCell. |
+| `refinement_prepare_on_load` | bool | `false` | Prepare optional candidate-refinement tables during deserialization instead of the first eligible query; does not change serialized data. |
 | `posting_cache_capacity_bytes` | uint64 | `0` | LRU budget in bytes for parsed term postings on disk read backends. `0` disables caching; memory and mmap backends do not populate this cache. |
 | `term_io` | object | `{"type": "reader_io"}` | Backend used for term-first postings after load. |
 | `rerank_io` | object | `{"type": "block_memory_io"}` | Backend used for rerank vectors. |
@@ -139,6 +140,8 @@ Search parameters live under `{"sindi_v2": {...}}`.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `n_candidate` | int | `0` | Coarse candidate count; `0` uses the index default derived from `topk`. |
+| `refinement_candidate_limit` | uint32 | `0` | Optional in-memory shortlist size before reranking. A value greater than the effective `n_candidate` enables candidate refinement on supported searches. |
+| `rerank_prefetch_candidates` | uint32 | effective `n_candidate` | Speculative rerank candidates while refinement runs. Applies only when refinement is active; `0` disables prefetch. Capped at the final candidate budget. |
 | `window_parallelism` | integer | `1` | Requested execution slots including the caller, `[1,16]`; eligible immutable in-memory KNN partitions compute, filter and collect candidates independently. |
 | `parallel_n_candidate_ratio` | number | `2` | Total local capacity multiplier R (finite, >=1); merged rerank candidates remain bounded by N. |
 | `parallel_rerank_reads` | bool | `false` | Parallelize multiple AsyncIO/libaio rerank read batches within the existing slot limit. |
@@ -157,6 +160,44 @@ SINDI V2 chooses the heap-insertion strategy automatically from the build-time
 `doc_prune_ratio` and search-time `query_prune_ratio`. With the current `0.1`
 threshold, it uses distance-array insertion when both ratios are `<= 0.1`; if
 either ratio is greater than `0.1`, it uses term-list heap insertion.
+
+### Optional candidate refinement and prefetch
+
+Refinement expands the coarse shortlist, adds contributions from query terms and posting tails
+skipped during the coarse scan, then selects at most the effective `n_candidate` entries for
+reranking. It uses only the stored, document-pruned postings: it does not recover values discarded
+at build time. Candidate selection and recall can therefore differ from a search without refinement.
+Screening uses corpus-derived lookup tables and conservative bounds; it requires no query training.
+
+```json
+{"sindi_v2":{"query_prune_ratio":0.2,"n_candidate":150,"refinement_candidate_limit":450}}
+```
+
+This path supports regular KNN with immutable in-memory FP16 postings, positive `doc_prune_ratio`,
+FP16 rerank vectors on a file-backed or ReaderIO backend, and term-list candidate collection.
+User filters, including deletion filters, retain their callback limit. Range searches, reasoning,
+host/date routes and other index layouts retain the original path. The default limit of `0`
+leaves existing searches unchanged. No separate enable or screening-mode parameter is needed.
+
+On asynchronous I/O backends, prefetch scores the best coarse candidates while the shortlist is
+refined. The final rerank reuses matching IDs and reads the rest; it preserves finalist ordering.
+These reads use a bounded larger batch queue only while refinement is active.
+These speculative reads can add I/O for discarded candidates. Admission or optional-read failure
+falls back to foreground reads. Every submitted task is joined before query storage is released.
+With partition parallelism, shortlist quotas apply to `refinement_candidate_limit`; refinement
+partitions whole windows and shares the request's slots with prefetch and final reads. Serial
+searches use at most one speculative helper from a bounded shared pool.
+
+Lookup tables are built lazily on the first eligible request and count toward `GetMemoryUsage()`.
+They add memory and are not serialized. To move this corpus-only work out of first-query latency,
+set `"refinement_prepare_on_load":true` in `index_param` before loading. The default is `false`.
+This runtime policy is compatible with existing index files and completes before load returns.
+Query-dependent shortlist and scratch allocation still happen per request.
+
+With `profile_search=true`, `sindi_v2_refinement_candidates`, `sindi_v2_refinement_slots` and
+`sindi_v2_refinement_us` identify refinement work. `sindi_v2_prefetch_issued`,
+`sindi_v2_prefetch_reused`, `sindi_v2_prefetch_slots`, `sindi_v2_prefetch_worker_us` and
+`sindi_v2_prefetch_wait_us` show speculative work and overlap. Overlapping times must not be summed.
 
 ### Partitioned parallel KNN
 

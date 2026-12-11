@@ -477,25 +477,24 @@ private:
     static constexpr const char* VALIDS_KEY = "valids";
     static constexpr const char* FP16_MULTI_VECTORS_KEY = "fp16_multi_vectors";
 
-    static const std::string&
-    HierarchyPathsPrefix() {
-        static const std::string prefix = std::string(DATASET_PATHS) + ":";
-        return prefix;
+    static constexpr std::string_view
+    hierarchy_paths_prefix() {
+        return "paths:";
     }
 
     static std::string
     HierarchyPathsKey(const std::string& hierarchy_name) {
-        return HierarchyPathsPrefix() + hierarchy_name;
+        return std::string(hierarchy_paths_prefix()) + hierarchy_name;
     }
 
     static bool
     IsHierarchyPathsKey(const std::string& key) {
-        return key.rfind(HierarchyPathsPrefix(), 0) == 0;
+        return key.rfind(hierarchy_paths_prefix(), 0) == 0;
     }
 
     static std::string
     HierarchyNameFromPathsKey(const std::string& key) {
-        return key.substr(HierarchyPathsPrefix().size());
+        return key.substr(hierarchy_paths_prefix().size());
     }
 
     static constexpr std::string_view

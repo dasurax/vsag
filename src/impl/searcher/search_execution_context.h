@@ -108,15 +108,16 @@ public:
 // reservation alive until every submitted task has joined, including on errors.
 class SearchExecutionReservation {
 public:
-    explicit SearchExecutionReservation(SearchExecutionContext& resources) : owner(resources) {
+    explicit SearchExecutionReservation(SearchExecutionContext& resources, bool count_caller = true)
+        : owner(resources), count_caller_(count_caller) {
         std::lock_guard<std::mutex> guard(owner.mutex);
-        ++owner.callers;
+        owner.callers += static_cast<uint32_t>(count_caller_);
     }
     ~SearchExecutionReservation() {
         {
             std::lock_guard<std::mutex> guard(owner.mutex);
             owner.busy -= extra;
-            --owner.callers;
+            owner.callers -= static_cast<uint32_t>(count_caller_);
         }
         owner.NotifyCapacity();
     }
@@ -143,6 +144,9 @@ public:
     SearchExecutionContext& owner;
     uint32_t extra{0};
     uint32_t completed{0};
+
+private:
+    bool count_caller_;
 };
 // This guard belongs to the running task, never to its queued callable copy.
 // Rejected/unstarted submissions remain owned by the enclosing reservation.

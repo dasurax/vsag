@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include "algorithm/index_search_parameter.h"
@@ -67,6 +68,9 @@ public:
 
     bool immutable{false};
 
+    // Runtime preparation policy, independent of the serialized index layout.
+    bool refinement_prepare_on_load{false};
+
     uint32_t rerank_layout{0};
 
     uint32_t avg_doc_term_length{100};
@@ -90,6 +94,8 @@ public:
 public:
     // search
     uint32_t n_candidate{0};
+    uint32_t refinement_candidate_limit{0};
+    std::optional<uint32_t> rerank_prefetch_candidates;
     uint64_t filter_callback_limit{0};
     uint32_t window_parallelism{1};
     double parallel_n_candidate_ratio{2};

@@ -13,6 +13,7 @@ class SearchExecutionContext;
 struct SparseReadExecution {
     SearchExecutionContext* resources{nullptr};
     uint32_t requested{1};
+    bool caller_reserved{false};
     bool profile_search{false};
     bool profile_cpu{false};
     uint32_t granted{1};

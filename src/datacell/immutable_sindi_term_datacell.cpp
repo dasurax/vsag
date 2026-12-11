@@ -351,11 +351,21 @@ ImmutableSindiTermDataCell::QueryWindow(float* dists,
                                         SindiQueryContext& query_context) const {
     CHECK_ARGUMENT(window_id < windows_.size(), "immutable SINDI window id out of range");
     const auto& window = windows_[window_id];
+    auto& mapped_terms = query_context.mapped_query_terms;
+    this->map_query_terms(window, computer, mapped_terms);
+    ScanMappedWindow(dists, window_id, computer, query_context);
+}
+
+void
+ImmutableSindiTermDataCell::ScanMappedWindow(float* dists,
+                                             uint32_t window_id,
+                                             const SparseTermComputerPtr& computer,
+                                             SindiQueryContext& query_context) const {
+    const auto& window = windows_[window_id];
+    const auto& mapped_terms = query_context.mapped_query_terms;
     if (query_context.record_scratch_ranges) {
         query_context.scratch_ranges_available = true;
     }
-    auto& mapped_terms = query_context.mapped_query_terms;
-    this->map_query_terms(window, computer, mapped_terms);
     for (uint32_t pos = 0; pos < mapped_terms.size(); ++pos) {
         const auto local_term = mapped_terms[pos].first;
         const auto query_term = mapped_terms[pos].second;

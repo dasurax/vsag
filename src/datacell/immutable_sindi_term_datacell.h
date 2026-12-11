@@ -82,6 +82,13 @@ public:
                       ImmutableSINDIWindow& window,
                       bool postings_sorted) const;
 
+    // Accumulate the caller's window-local mapping in its original query order.
+    void
+    ScanMappedWindow(float* dists,
+                     uint32_t window_id,
+                     const SparseTermComputerPtr& computer,
+                     SindiQueryContext& query_context) const;
+
     void
     QueryWindow(float* dists,
                 uint32_t window_id,

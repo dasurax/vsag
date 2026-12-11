@@ -50,6 +50,8 @@ RequireAsyncContent(const AsyncIO& io, const std::vector<uint8_t>& expected) {
 }  // namespace
 
 TEST_CASE("AsyncIO direct single and sliced scatter batch", "[ut][AsyncIO]") {
+    const bool wide = GENERATE(false, true);
+    ScopedLargeBatchRead batch_policy(wide);
     auto allocator = SafeAllocator::FactoryDefaultAllocator();
     fixtures::TempDir dir("async_io_canonical_contract");
     AsyncIO io(dir.GenerateRandomFile(false), allocator.get());
@@ -72,7 +74,7 @@ TEST_CASE("AsyncIO direct single and sliced scatter batch", "[ut][AsyncIO]") {
     REQUIRE(std::memcmp(compatibility_data, data.data() + 509, 1027) == 0);
     io.Release(compatibility_data);
 
-    constexpr uint64_t request_count = 237;
+    const uint64_t request_count = GENERATE(99ULL, 101ULL, 237ULL, 513ULL);
     std::mt19937_64 random(20260824);
     std::vector<std::vector<uint8_t>> destinations(request_count);
     std::vector<ReadRequest> requests(request_count);
@@ -142,6 +144,32 @@ TEST_CASE("AsyncIO normalizes filesystem inspection errors", "[ut][AsyncIO]") {
 }
 
 #if HAVE_LIBAIO
+TEST_CASE("AsyncIO wide batch policy is scoped and uses a bounded context", "[ut][AsyncIO]") {
+    REQUIRE_FALSE(ScopedLargeBatchRead::Enabled());
+    {
+        ScopedLargeBatchRead outer;
+        REQUIRE(ScopedLargeBatchRead::Enabled());
+        try {
+            ScopedLargeBatchRead inner(false);
+            REQUIRE_FALSE(ScopedLargeBatchRead::Enabled());
+            throw std::runtime_error("restore nested policy");
+        } catch (const std::runtime_error&) {
+            REQUIRE(ScopedLargeBatchRead::Enabled());
+        }
+        bool other_thread = true;
+        std::thread other([&] { other_thread = ScopedLargeBatchRead::Enabled(); });
+        other.join();
+        REQUIRE_FALSE(other_thread);
+        IOContext context(IOContext::LARGE_REQUEST_COUNT);
+        REQUIRE(context.Capacity() >= IOContext::DEFAULT_REQUEST_COUNT);
+        REQUIRE(context.Capacity() <= IOContext::LARGE_REQUEST_COUNT);
+        for (uint32_t i = 0; i < context.Capacity(); ++i) {
+            REQUIRE(context.cb_[i] != nullptr);
+        }
+    }
+    REQUIRE_FALSE(ScopedLargeBatchRead::Enabled());
+}
+
 TEST_CASE("AsyncIO shared environment is concurrent", "[ut][AsyncIO][concurrency]") {
     auto allocator = SafeAllocator::FactoryDefaultAllocator();
     IOContextPool pool(2, allocator.get());

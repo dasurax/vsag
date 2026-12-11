@@ -23,6 +23,19 @@
 #include "vsag/dataset.h"
 #include "vsag/engine.h"
 #include "vsag_exception.h"
+
+namespace {
+// Constructed before any lazy metadata keys and released during process teardown.
+// Sanitizers must also check this lifetime, not just local Dataset destruction.
+vsag::DatasetPtr shutdown_dataset;
+}  // namespace
+
+TEST_CASE("Dataset releases named paths during static teardown", "[ut][dataset]") {
+    shutdown_dataset = vsag::Dataset::Make();
+    shutdown_dataset->NumElements(1)->Paths("named", new std::string[1]{"root/leaf"});
+    REQUIRE(shutdown_dataset->GetPaths("named")[0] == "root/leaf");
+}
+
 TEST_CASE("Dataset Implement Test", "[ut][dataset]") {
     vsag::DefaultAllocator allocator;
     SECTION("allocator") {

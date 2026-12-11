@@ -12,6 +12,7 @@
 
 #include "impl/searcher/search_execution_context.h"
 #include "impl/searcher/sindi_cpu_timer.h"
+#include "io/policy/libaio_batch_read.h"
 #include "sparse_query_profile.h"
 #if HAVE_LIBAIO
 #include "io/async_io/aio_context.h"
@@ -116,7 +117,7 @@ ReadSparseRanges(SparseReadExecution& execution,
             extra = io_reservation->remaining.load();
             execution.denied_helpers += maximum - 1 - extra;
         } else {
-            cpu_reservation.emplace(*resources);
+            cpu_reservation.emplace(*resources, !execution.caller_reserved);
             cpu_reservation->extra = resources->TryReserve(maximum - 1);
             extra = cpu_reservation->extra;
         }
@@ -130,7 +131,9 @@ ReadSparseRanges(SparseReadExecution& execution,
                                                                                           : 0);
     std::vector<SindiCpuTime> cpu(slots);
     std::atomic<bool> failed{false};
+    const bool wide = ScopedLargeBatchRead::Enabled();
     const auto run = [&](uint32_t slot) {
+        ScopedLargeBatchRead io_policy(wide);
         SearchExecutionWorkerCompletion completion(slot != 0 and cpu_reservation ? &*cpu_reservation
                                                                                  : nullptr);
         ReadCompletion io_completion(slot != 0 and io_reservation ? &*io_reservation : nullptr);

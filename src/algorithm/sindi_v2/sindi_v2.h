@@ -59,6 +59,9 @@ public:
     std::unordered_map<std::string, uint64_t>
     GetMemoryUsageDetail() const override;
 
+    uint64_t
+    GetMemoryUsage() const override;
+
     std::string
     GetStats() const override;
 
@@ -149,6 +152,16 @@ public:
     Clone(const IndexCommonParam& param) override;
 
 private:
+    bool
+    can_refine_disk_candidates() const;
+    const SindiCandidateRefiner&
+    prepare_refinement() const;
+    void
+    prepare_refinement_on_load();
+    mutable std::mutex refinement_mutex_;
+    mutable std::unique_ptr<SindiCandidateRefiner> refiner_;
+    mutable std::atomic<uint64_t> refinement_bytes_{0};
+
     static constexpr float K_TERM_LISTS_HEAP_INSERT_PRUNE_THRESHOLD = 0.1F;
 
 #ifdef VSAG_SINDI_V2_TEST_ACCESS
@@ -159,6 +172,7 @@ private:
     DatasetPtr
     search_impl(const SparseTermComputerPtr& computer,
                 const InnerSearchParam& inner_param,
+                const SINDIV2SearchParameter& search_param,
                 Allocator* allocator,
                 bool use_term_lists_heap_insert,
                 SindiQueryContext& query_context,
