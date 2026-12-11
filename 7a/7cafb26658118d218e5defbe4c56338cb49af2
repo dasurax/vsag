@@ -1,0 +1,117 @@
+src/algorithm/sindi_v2/sindi_candidate_refiner.cpp
+  s_09fab74b934fc5::t_096564e25d08f9 193,197-277,284-333,336-339,399-442,451-452,454-456,462-498,504-505,509,530,538,553-579,583,586-587,593-594,598-735,739,741
+  s_09fab74b934fc5::t_23647638a27a71 24-189,281,344-394,443,499,519-527,584,595,742-746
+  s_09fab74b934fc5::t_c23a3cd478eca7 1-23,190-192,194-196,278-280,282-283,334-335,340-343,395-398,444-450,453,457-461,500-503,506-508,510-518,528-529,531-537,539-552,580-582,585,588-592,596-597,736-738,740
+src/io/async_io/async_io_contract_test.cpp
+  s_09fab74b934fc5::t_48b85f58594fac 53-54,77,147-172
+src/algorithm/sindi_v2/sindi_candidate_refiner.h
+  s_09fab74b934fc5::t_23647638a27a71 28-33,37-96,98,101-117
+  s_09fab74b934fc5::t_a246eeef47181b 1-27,34-36,97,99-100
+src/io/async_io/aio_context.h
+  s_09fab74b934fc5::t_6ffa2a6e28b0a8 20,25,38-42,44-54,59-60,62,65,68-71,74-77,79-81,83-84
+  s_09fab74b934fc5::t_888a044ab067b6 43,73
+src/algorithm/sindi_v2/sindi_v2_parallel_search.cpp
+  s_09fab74b934fc5::t_23647638a27a71 263-265,272-273,305-313,319-320
+src/algorithm/sindi_v2/sindi_v2_test.cpp
+  s_09fab74b934fc5::t_48b85f58594fac 59,3065,3076,3127,3168,3254,3294-3296,3300-3328
+  s_09fab74b934fc5::t_7436ef8cce903b 3051-3052,3060-3061,3063-3064,3080,3194,3233-3250
+  s_09fab74b934fc5::t_be07f2618fd7dd 27,56-57,3195-3200
+  s_09fab74b934fc5::t_bd3831be3dcae9 3053-3058,3062,3066
+  s_09fab74b934fc5::t_bfe4a2db3370a7 3297-3299
+  s_09fab74b934fc5::t_38f6aa5ccbd782 58
+  s_09fab74b934fc5::t_aed21ff3bcc6b5 3048-3050
+  s_09fab74b934fc5::t_13c3b60ac0290f 3059
+  s_09fab74b934fc5::t_1358cdac3e0be6 3067-3069,3073-3075
+  s_09fab74b934fc5::t_b4da58c50f1d81 3077-3079
+  s_09fab74b934fc5::t_6bc998f313b8d9 3081-3083,3124-3126
+  s_09fab74b934fc5::t_ad444a635e663f 3128-3130,3165-3167
+  s_09fab74b934fc5::t_c1d53ce64c51a8 3169-3171,3191-3193
+  s_09fab74b934fc5::t_01d5798cd19f48 3201-3203,3230-3232
+  s_09fab74b934fc5::t_bc11ca23eb3d4e 3251-3253
+  s_09fab74b934fc5::t_14dbf5c0a77946 3255-3257,3291-3293
+  s_09fab74b934fc5::t_2bec4608c5eafb 3329
+docs/docs/en/src/indexes/sindi_v2.md
+  s_09fab74b934fc5::t_5f3c868fc3f1b9 184
+  s_09fab74b934fc5::t_7436ef8cce903b 92
+  s_09fab74b934fc5::t_06c6a5a94819ba 143-144,164-183,185-200
+  s_09fab74b934fc5::t_ca874e12e05658 201
+src/algorithm/sindi_v2/sindi_rerank_prefetch.h
+  s_09fab74b934fc5::t_27083e70bdbbe8 52,66,72,88-221
+  s_09fab74b934fc5::t_df395905c2942c 1-51,53-65,67-71,73-87,222-228
+src/algorithm/sindi_v2/sindi_v2.h
+  s_09fab74b934fc5::t_23647638a27a71 62-64,155,157,159
+  s_09fab74b934fc5::t_96ef1c43fed702 156,158,160-164,175
+src/io/policy/libaio_batch_read.h
+  s_09fab74b934fc5::t_6ffa2a6e28b0a8 20-24,27-28,30-36,38-41,43-46
+  s_09fab74b934fc5::t_888a044ab067b6 25-26,29,37,42
+src/datacell/sparse_read_execution_test.cpp
+  s_09fab74b934fc5::t_5ec4c5f149c19f 17,29-30,36,38-40,50-54
+docs/docs/zh/src/indexes/sindi_v2.md
+  s_09fab74b934fc5::t_5f3c868fc3f1b9 175
+  s_09fab74b934fc5::t_7436ef8cce903b 89
+  s_09fab74b934fc5::t_06c6a5a94819ba 135-136,154-174,176-185
+  s_09fab74b934fc5::t_b5238c4ff81e43 186
+src/algorithm/sindi_v2/CMakeLists.txt
+  s_09fab74b934fc5::t_7670a2651bcf84 18
+src/algorithm/sindi_v2/sindi_candidate_refiner_test.cpp
+  s_09fab74b934fc5::t_db4e44c543bcb1 1-36,39,46-49,57-83,88-95,101-141,153-161,166-173,175-179,182-199,205-206,215,218,229,232,246,254
+  s_09fab74b934fc5::t_be07f2618fd7dd 37-38,40-45,50-56,84-87,96-100,142-152,162-165,174,180-181,220,224,226
+  s_09fab74b934fc5::t_3b3d429b187308 200-204,207-214,216-217,219,221-223,225,227-228,230-231,233-245,247-253
+src/algorithm/sindi_v2/sindi_v2_parameter.cpp
+  s_09fab74b934fc5::t_23647638a27a71 240-242,311-313,455-462
+  s_09fab74b934fc5::t_f64dd71d1c7730 463-464,478-481
+src/algorithm/sindi_v2/sindi_rerank_prefetch_test.cpp
+  s_09fab74b934fc5::t_be07f2618fd7dd 5
+  s_09fab74b934fc5::t_e682d6ee34a746 1-4,6-148
+src/datacell/sparse_read_execution.cpp
+  s_09fab74b934fc5::t_6ffa2a6e28b0a8 15,120,134,136
+src/algorithm/sindi_v2/sindi_v2.cpp
+  s_09fab74b934fc5::t_27083e70bdbbe8 1321
+  s_09fab74b934fc5::t_23647638a27a71 46,1185-1194,1338-1346,1350-1372,1484-1493,1617,1832,1845,1903-1909,1928-1929
+  s_09fab74b934fc5::t_fae86574b69360 2129-2130,2428-2429
+  s_09fab74b934fc5::t_0395920343db44 1090-1092,1328-1330,1377-1379,1883-1898,1919-1922,2310,2559
+  s_09fab74b934fc5::t_6ffa2a6e28b0a8 1348,1382-1384,1483
+  s_09fab74b934fc5::t_f821292fe872fc 41,354,1037,1059,1085-1089,1093-1103,1184,1261-1264,1268,1320,1322-1327,1331-1337,1347,1349,1373-1376,1380-1381,1882,1899-1902,1910-1918,1923-1927,1930-1931
+src/io/policy/libaio_batch_read.cpp
+  s_09fab74b934fc5::t_888a044ab067b6 80,108,144-146
+  s_09fab74b934fc5::t_6ffa2a6e28b0a8 72,92-100,104
+src/algorithm/sindi_v2/sindi_v2_parameter_test.cpp
+  s_09fab74b934fc5::t_f0beec2fa4f2a4 485-537
+src/impl/searcher/search_execution_context.h
+  s_09fab74b934fc5::t_87989aefa78960 111-112,114,120,147-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a7cafb26658118d218e5defbe4c56338cb49af2",
+  "prompts": {},
+  "sessions": {
+    "s_09fab74b934fc5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23752-30fe-7000-9311-9928d413bbd3",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0395920343db44": 230,
+    "t_06c6a5a94819ba": 230,
+    "t_096564e25d08f9": 230,
+    "t_23647638a27a71": 230,
+    "t_27083e70bdbbe8": 230,
+    "t_48b85f58594fac": 230,
+    "t_5ec4c5f149c19f": 230,
+    "t_5f3c868fc3f1b9": 230,
+    "t_6ffa2a6e28b0a8": 230,
+    "t_7436ef8cce903b": 230,
+    "t_7670a2651bcf84": 230,
+    "t_888a044ab067b6": 230,
+    "t_bd3831be3dcae9": 230,
+    "t_be07f2618fd7dd": 230,
+    "t_bfe4a2db3370a7": 230,
+    "t_db4e44c543bcb1": 230,
+    "t_fae86574b69360": 230
+  }
+}
