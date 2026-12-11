@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <future>
 #include <limits>
 #include <numeric>
 #include <set>
@@ -52,6 +53,10 @@ namespace vsag {
 
 class SINDIV2TestAccess {
 public:
+    static uint64_t
+    RefinementBytes(const SINDIV2& index) {
+        return index.refinement_bytes_.load();
+    }
     static bool
     UseTermListsHeapInsert(const SINDIV2& index, const SINDIV2SearchParameter& search_param) {
         return index.UseTermListsHeapInsert(search_param);
@@ -2941,4 +2946,384 @@ TEST_CASE("SINDIV2 accounts for extra info in features and memory", "[ut][SINDIV
         return index.value()->EstimateMemory(1000);
     };
     REQUIRE(estimate(1024) >= estimate(0) + 1000 * 1024);
+}
+
+TEST_CASE("SINDIV2 prepares corpus tables before concurrent first searches",
+          "[ut][SINDIV2][SINDIV2PrepareOnLoad]") {
+    const auto format = GENERATE("stream", "binary", "readers", "streaming");
+    const bool immutable = GENERATE(false, true);
+    CAPTURE(format, immutable);
+    fixtures::TempDir directory("sindi_refinement_load");
+    const auto make_index = [immutable, &directory](const char* io, bool eager) {
+        auto config = JsonType::Parse(R"({
+            "dtype":"sparse", "metric_type":"ip", "dim":16,
+            "index_param":{
+                "term_id_limit":16, "window_size":10000, "doc_prune_ratio":0.5,
+                "use_quantization":"fp16", "use_reorder":true, "rerank_type":"fp16",
+                "term_io":{"type":"memory_io"}, "rerank_io":{"type":"memory_io"}
+            }
+        })");
+        config["index_param"]["immutable"].SetBool(immutable);
+        config["index_param"]["refinement_prepare_on_load"].SetBool(eager);
+        config["index_param"]["rerank_io"]["type"].SetString(io);
+        if (std::string(io) == "buffer_io") {
+            config["index_param"]["rerank_io"]["file_path"].SetString(
+                directory.GenerateRandomFile(false));
+        }
+        auto created = Factory::CreateIndex("sindi_v2", config.Dump());
+        REQUIRE(created.has_value());
+        return created.value();
+    };
+    const auto bytes = [](const IndexPtr& index) {
+        const auto wrapper = std::dynamic_pointer_cast<IndexImpl<SINDIV2>>(index);
+        REQUIRE(wrapper != nullptr);
+        const auto inner = std::dynamic_pointer_cast<SINDIV2>(wrapper->GetInnerIndex());
+        REQUIRE(inner != nullptr);
+        return SINDIV2TestAccess::RefinementBytes(*inner);
+    };
+    // Enough documents and terms to populate the screening tables, across two windows.
+    constexpr uint64_t count = 12000;
+    std::array<uint32_t, 8> ids{1, 2, 3, 4, 5, 6, 7, 8};
+    std::array<float, 8> values{8, 7, 6, 5, 4, 3, 2, 1};
+    std::vector<SparseVector> vectors(count, {8, ids.data(), values.data()});
+    std::vector<int64_t> labels(count);
+    std::iota(labels.begin(), labels.end(), 0);
+    auto base = Dataset::Make()
+                    ->NumElements(count)
+                    ->Ids(labels.data())
+                    ->SparseVectors(vectors.data())
+                    ->Owner(false);
+    auto source = make_index("memory_io", false);
+    REQUIRE(source->Build(base).has_value());
+    auto serialized = source->Serialize();
+    REQUIRE(serialized.has_value());
+    const auto load = [&](bool eager) {
+        // Checkpoint streaming materializes its payload into a writable backend. ReaderSet,
+        // BinarySet and regular streams exercise the zero-copy ReaderIO load path instead.
+        auto index =
+            make_index(std::string(format) == "streaming" ? "buffer_io" : "reader_io", eager);
+        if (std::string(format) == "binary") {
+            REQUIRE(index->Deserialize(serialized.value()).has_value());
+        } else if (std::string(format) == "readers") {
+            ReaderSet readers;
+            for (const auto& key : serialized->GetKeys()) {
+                auto binary = serialized->Get(key);
+                readers.Set(key,
+                            Factory::CreateReadFuncReader(
+                                [binary](uint64_t offset, uint64_t length, void* dest) {
+                                    if (offset > binary.size || length > binary.size - offset)
+                                        throw std::runtime_error("out-of-bounds test read");
+                                    std::memcpy(dest, binary.data.get() + offset, length);
+                                },
+                                binary.size));
+            }
+            REQUIRE(index->Deserialize(readers).has_value());
+        } else {
+            std::stringstream stream;
+            if (std::string(format) == "streaming") {
+                REQUIRE(source->SerializeStreaming(stream).has_value());
+                stream.seekg(0);
+                REQUIRE(index->DeserializeStreaming(stream).has_value());
+            } else {
+                REQUIRE(source->Serialize(stream).has_value());
+                stream.seekg(0);
+                REQUIRE(index->Deserialize(stream).has_value());
+            }
+        }
+        return index;
+    };
+    auto lazy = load(false);
+    auto eager = load(true);
+    REQUIRE(bytes(lazy) == 0);
+    REQUIRE((bytes(eager) > 0) == immutable);
+
+    const auto prepared_bytes = bytes(eager);
+    const auto prepared_memory = eager->GetMemoryUsage();
+    SparseVector query_vector{8, ids.data(), values.data()};
+    auto query = Dataset::Make()->NumElements(1)->SparseVectors(&query_vector)->Owner(false);
+    const auto parameters = R"({"sindi_v2":{
+        "query_prune_ratio":0.2,"n_candidate":10,
+        "refinement_candidate_limit":30,
+        "filter_callback_limit":64,"rerank_prefetch_candidates":8
+    }})";
+    const auto reference = lazy->KnnSearch(query, 5, parameters);
+    REQUIRE(reference.has_value());
+    auto concurrent_lazy = load(false);
+    REQUIRE(bytes(concurrent_lazy) == 0);
+    std::promise<void> start;
+    auto ready = start.get_future().share();
+    std::vector<std::future<DatasetPtr>> requests;
+    for (uint64_t i = 0; i < 8; ++i) {
+        requests.push_back(std::async(std::launch::async, [&, eager] {
+            ready.wait();
+            return eager->KnnSearch(query, 5, parameters).value();
+        }));
+        requests.push_back(std::async(std::launch::async, [&, concurrent_lazy] {
+            ready.wait();
+            return concurrent_lazy->KnnSearch(query, 5, parameters).value();
+        }));
+    }
+    start.set_value();
+    for (auto& request : requests) {
+        const auto result = request.get();
+        REQUIRE(result->GetDim() == reference.value()->GetDim());
+        for (int64_t i = 0; i < result->GetDim(); ++i) {
+            REQUIRE(result->GetIds()[i] == reference.value()->GetIds()[i]);
+            REQUIRE(std::memcmp(result->GetDistances() + i,
+                                reference.value()->GetDistances() + i,
+                                sizeof(float)) == 0);
+        }
+    }
+    REQUIRE(bytes(eager) == prepared_bytes);
+    REQUIRE(eager->GetMemoryUsage() == prepared_memory);
+    REQUIRE(bytes(lazy) == bytes(eager));
+    REQUIRE(bytes(concurrent_lazy) == bytes(eager));
+}
+
+TEST_CASE("SINDIV2 candidate refinement keeps the disk candidate budget", "[ut][SINDIV2]") {
+    auto allocator = SafeAllocator::FactoryDefaultAllocator();
+    IndexCommonParam common;
+    common.allocator_ = allocator;
+    common.metric_ = MetricType::METRIC_TYPE_IP;
+    common.dim_ = 5;
+    common.search_resources_ = std::make_shared<SearchExecutionContext>(3);
+
+    const auto tail_count = GENERATE(4100, 30100);
+    const bool prepare_on_load = GENERATE(false, true);
+    const auto make_param = [prepare_on_load](const char* io, const std::string& path = "") {
+        auto json = JsonType::Parse(R"({
+            "term_id_limit": 16,
+            "window_size": 10000,
+            "immutable": true,
+            "doc_prune_ratio": 0.1,
+            "use_quantization": "fp16",
+            "use_reorder": true,
+            "rerank_type": "fp16",
+            "term_io": {"type": "memory_io"}
+        })");
+        json["rerank_io"]["type"].SetString(io);
+        if (!path.empty()) {
+            json["rerank_io"]["file_path"].SetString(path);
+        }
+        auto param = std::make_shared<SINDIV2Parameter>();
+        param->FromJson(json);
+        param->refinement_prepare_on_load = prepare_on_load;
+        return param;
+    };
+
+    uint32_t a_terms[] = {1};
+    float a_values[] = {2.0F};
+    uint32_t b_terms[] = {2, 3, 4};
+    float b_values[] = {2.0F, 2.4F, 2.4F};
+    std::vector<SparseVector> vectors{{1, a_terms, a_values}, {3, b_terms, b_values}};
+    std::vector<int64_t> labels{10, 20};
+    // These postings do not generate coarse candidates. They exercise both lookup layouts
+    // when the stored contributions from terms 3 and 4 are added to document 20.
+    uint32_t tail_terms[] = {3, 4};
+    float tail_values[] = {0.1F, 0.1F};
+    for (int64_t i = 0; i < tail_count; ++i) {
+        vectors.emplace_back(SparseVector{i < 1200 ? 2U : 1U, tail_terms, tail_values});
+        labels.push_back(100 + i);
+    }
+    auto base = Dataset::Make()
+                    ->NumElements(static_cast<int64_t>(vectors.size()))
+                    ->Ids(labels.data())
+                    ->SparseVectors(vectors.data())
+                    ->Owner(false);
+    SINDIV2 source(make_param("memory_io"), common);
+    REQUIRE(source.Build(base).empty());
+    std::stringstream stream;
+    IOStreamWriter writer(stream);
+    source.Serialize(writer);
+    stream.seekg(0);
+    SINDIV2 loaded(make_param("reader_io"), common);
+    loaded.Deserialize(stream);
+
+    uint32_t terms[] = {1, 2, 3, 4};
+    float weights[] = {3.0F, 2.0F, 1.0F, 1.0F};
+    SparseVector vector{4, terms, weights};
+    auto query = Dataset::Make()->NumElements(1)->SparseVectors(&vector)->Owner(false);
+    const std::string params = R"({"sindi_v2":{"n_candidate":1,"query_prune_ratio":0.5}})";
+    const auto before = loaded.GetMemoryUsage();
+    const auto baseline = loaded.KnnSearch(query, 1, params, nullptr);
+    REQUIRE(baseline->GetDim() == 1);
+    REQUIRE(baseline->GetIds()[0] == 10);
+    const auto prefetch_only =
+        R"({"sindi_v2":{"n_candidate":1,"query_prune_ratio":0.5,"rerank_prefetch_candidates":144}})";
+    const auto without_refinement = loaded.KnnSearch(query, 1, prefetch_only, nullptr);
+    REQUIRE(without_refinement->GetIds()[0] == baseline->GetIds()[0]);
+    REQUIRE(without_refinement->GetDistances()[0] == baseline->GetDistances()[0]);
+    REQUIRE(loaded.GetMemoryUsage() == before);
+
+    const std::string optimized =
+        R"({"sindi_v2":{"n_candidate":1,"query_prune_ratio":0.5,"refinement_candidate_limit":10,"rerank_prefetch_candidates":1}})";
+    auto result = loaded.KnnSearch(query, 1, optimized, nullptr);
+    REQUIRE(result->GetDim() == 1);
+    REQUIRE(result->GetIds()[0] == 20);
+    if (prepare_on_load) {
+        REQUIRE(SINDIV2TestAccess::RefinementBytes(loaded) > 0);
+        REQUIRE(loaded.GetMemoryUsage() == before);
+    } else {
+        REQUIRE(loaded.GetMemoryUsage() > before);
+    }
+
+    const auto stats = JsonType::Parse(result->GetStatistics());
+    REQUIRE(stats["distance_evaluations_by_phase"]["rerank"].GetUint64() == 1);
+
+    const std::string timed_params =
+        R"({"sindi_v2":{"refinement_candidate_limit":10,"timeout_ms":500.000000,"n_candidate":1,"query_prune_ratio":0.5}})";
+    auto timed = loaded.KnnSearch(query, 1, timed_params, nullptr);
+    REQUIRE(timed->GetDim() == 1);
+    REQUIRE(timed->GetIds()[0] == result->GetIds()[0]);
+    const auto timed_stats = JsonType::Parse(timed->GetStatistics());
+    REQUIRE_FALSE(timed_stats["is_timeout"].GetBool());
+    REQUIRE(timed_stats["distance_evaluations_by_phase"]["rerank"].GetUint64() == 1);
+
+    const std::string expired_params =
+        R"({"sindi_v2":{"refinement_candidate_limit":10,"timeout_ms":0,"n_candidate":1,"query_prune_ratio":0.5}})";
+    auto expired = loaded.KnnSearch(query, 1, expired_params, nullptr);
+    REQUIRE(expired->GetDim() == 1);
+    REQUIRE(expired->GetIds()[0] == 10);
+    const auto expired_stats = JsonType::Parse(expired->GetStatistics());
+    REQUIRE(expired_stats["is_timeout"].GetBool());
+    REQUIRE(expired_stats["distance_evaluations_by_phase"]["rerank"].GetUint64() == 1);
+
+    // The winner only becomes a finalist after refinement. The speculative read misses it.
+    fixtures::TempDir dir("sindi_v2_refine_prefetch");
+    SINDIV2 disk(make_param(
+#if HAVE_LIBAIO
+                     "async_io",
+#else
+                     "buffer_io",
+#endif
+                     dir.GenerateRandomFile(false)),
+                 common);
+    stream.clear();
+    stream.seekg(0);
+    disk.Deserialize(stream);
+    auto on = disk.KnnSearch(query, 1, optimized, nullptr);
+    auto off = disk.KnnSearch(
+        query,
+        1,
+        R"({"sindi_v2":{"n_candidate":1,"query_prune_ratio":0.5,"refinement_candidate_limit":10,"rerank_prefetch_candidates":0}})",
+        nullptr);
+    REQUIRE(on->GetDim() == 1);
+    REQUIRE(off->GetDim() == 1);
+    REQUIRE(on->GetIds()[0] == result->GetIds()[0]);
+    REQUIRE(on->GetIds()[0] == off->GetIds()[0]);
+    REQUIRE(on->GetDistances()[0] == off->GetDistances()[0]);
+    auto coarse = disk.KnnSearch(
+        query,
+        1,
+        R"({"sindi_v2":{"n_candidate":1,"query_prune_ratio":0.5,"refinement_candidate_limit":0}})",
+        nullptr);
+    REQUIRE(coarse->GetIds()[0] == 10);
+
+    auto parallel = JsonType::Parse(optimized);
+    parallel["sindi_v2"]["window_parallelism"].SetInt(4);
+    parallel["sindi_v2"]["parallel_n_candidate_ratio"].SetInt(16);
+    parallel["sindi_v2"]["parallel_rerank_reads"].SetBool(true);
+    parallel["sindi_v2"]["profile_search"].SetBool(true);
+    auto combined = disk.KnnSearch(query, 1, parallel.Dump(), nullptr);
+    REQUIRE(combined->GetDim() == 1);
+    REQUIRE(combined->GetIds()[0] == result->GetIds()[0]);
+    REQUIRE(combined->GetDistances()[0] == result->GetDistances()[0]);
+    const auto execution = JsonType::Parse(combined->GetStatistics());
+    REQUIRE(execution["sindi_v2_candidates"].GetUint64() == 1);
+#if HAVE_LIBAIO
+    REQUIRE(execution["sindi_v2_prefetch_issued"].GetUint64() == 1);
+#else
+    REQUIRE(execution["sindi_v2_prefetch_issued"].GetUint64() == 0);
+#endif
+    REQUIRE(execution["sindi_v2_prefetch_slots"].GetUint64() +
+                execution["sindi_v2_refinement_slots"].GetUint64() <=
+            4);
+    auto default_prefetch = JsonType::Parse(R"({"sindi_v2":{
+        "n_candidate":1,"query_prune_ratio":0.5,"refinement_candidate_limit":10,
+        "profile_search":true
+    }})");
+    auto implicit_budget = disk.KnnSearch(query, 1, default_prefetch.Dump(), nullptr);
+    REQUIRE(implicit_budget->GetIds()[0] == result->GetIds()[0]);
+    REQUIRE(implicit_budget->GetDistances()[0] == result->GetDistances()[0]);
+    const auto implicit_stats = JsonType::Parse(implicit_budget->GetStatistics());
+    REQUIRE(implicit_stats["sindi_v2_prefetch_issued"].GetUint64() ==
+            execution["sindi_v2_prefetch_issued"].GetUint64());
+    if (tail_count > 10000 && common.search_resources_->slots > 1 &&
+        common.search_resources_->limit > 0) {
+        REQUIRE(execution["sindi_v2_granted_slots"].GetUint64() > 1);
+    }
+    REQUIRE(common.search_resources_->busy == 0);
+    REQUIRE(common.search_resources_->callers == 0);
+    parallel["sindi_v2"]["refinement_candidate_limit"].SetInt(0);
+    auto parallel_only = disk.KnnSearch(query, 1, parallel.Dump(), nullptr);
+    REQUIRE(parallel_only->GetIds()[0] == baseline->GetIds()[0]);
+    REQUIRE(parallel_only->GetDistances()[0] == baseline->GetDistances()[0]);
+
+    const auto again = loaded.KnnSearch(query, 1, params, nullptr);
+    REQUIRE(again->GetIds()[0] == baseline->GetIds()[0]);
+    REQUIRE(again->GetDistances()[0] == baseline->GetDistances()[0]);
+
+    class AllowAll : public Filter {
+    public:
+        bool
+        CheckValid(int64_t) const override {
+            return true;
+        }
+    };
+    const auto allow_all = std::make_shared<AllowAll>();
+    auto filtered_on = loaded.KnnSearch(query, 1, optimized, allow_all);
+    REQUIRE(filtered_on->GetDim() == 1);
+    REQUIRE(filtered_on->GetIds()[0] == result->GetIds()[0]);
+    auto filtered_off = loaded.KnnSearch(query, 1, params, allow_all);
+    REQUIRE(filtered_off->GetIds()[0] == 10);
+    auto reject_winner =
+        loaded.KnnSearch(query, 1, optimized, std::make_shared<AllowLabelFilter>(10));
+    REQUIRE(reject_winner->GetDim() == 1);
+    REQUIRE(reject_winner->GetIds()[0] == 10);
+
+    const std::string limited =
+        R"({"sindi_v2":{"n_candidate":1,"query_prune_ratio":0.5,"refinement_candidate_limit":10,"filter_callback_limit":1}})";
+    for (const int64_t allowed : {10, -1}) {
+        auto count = std::make_shared<CountingFilter>(allowed);
+        auto one = loaded.KnnSearch(query, 1, limited, count);
+        REQUIRE(count->Count() == 1);
+        REQUIRE(one->GetDim() == (allowed == 10 ? 1 : 0));
+        if (one->GetDim() == 1) {
+            REQUIRE(one->GetIds()[0] == 10);
+        }
+    }
+
+    // Final rerank rejects equal-score replacements, so shortlist tie order must be stable.
+    std::array<uint32_t, 3> tied_terms{1, 2, 3};
+    std::array<float, 3> tied_values{3, 2, 1};
+    std::vector<SparseVector> tied_vectors(20, {3, tied_terms.data(), tied_values.data()});
+    std::vector<int64_t> tied_labels(20);
+    std::iota(tied_labels.begin(), tied_labels.end(), 0);
+    auto tied_base = Dataset::Make()
+                         ->NumElements(tied_vectors.size())
+                         ->SparseVectors(tied_vectors.data())
+                         ->Ids(tied_labels.data())
+                         ->Owner(false);
+    SINDIV2 tied_source(make_param("memory_io"), common);
+    REQUIRE(tied_source.Build(tied_base).empty());
+    std::stringstream tied_stream;
+    IOStreamWriter tied_writer(tied_stream);
+    tied_source.Serialize(tied_writer);
+    SINDIV2 tied(make_param("reader_io"), common);
+    tied_stream.seekg(0);
+    tied.Deserialize(tied_stream);
+    auto tied_parameters = JsonType::Parse(optimized);
+    tied_parameters["sindi_v2"]["n_candidate"].SetInt(6);
+    auto tied_result = tied.KnnSearch(query, 3, tied_parameters.Dump(), nullptr);
+    REQUIRE(tied_result->GetDim() == 3);
+    std::vector<int64_t> tied_ids(tied_result->GetIds(), tied_result->GetIds() + 3);
+    std::sort(tied_ids.begin(), tied_ids.end());
+    REQUIRE(tied_ids == std::vector<int64_t>{3, 4, 5});
+    tied_parameters["sindi_v2"]["window_parallelism"].SetInt(4);
+    auto tied_parallel = tied.KnnSearch(query, 3, tied_parameters.Dump(), nullptr);
+    REQUIRE(tied_parallel->GetDim() == tied_result->GetDim());
+    for (int64_t i = 0; i < tied_result->GetDim(); ++i) {
+        REQUIRE(tied_result->GetIds()[i] == tied_parallel->GetIds()[i]);
+        REQUIRE(tied_result->GetDistances()[i] == tied_parallel->GetDistances()[i]);
+    }
 }

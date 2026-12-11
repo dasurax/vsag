@@ -86,6 +86,7 @@ auto result = index->KnnSearch(
 | `remap_term_ids` | bool | `false` | 压缩稀疏或间隔很大的外部 term ID。 |
 | `avg_doc_term_length` | int | `100` | 仅用于内存估算。 |
 | `immutable` | bool | `false` | 选择紧凑的只读内存 term DataCell。 |
+| `refinement_prepare_on_load` | bool | `false` | 在反序列化时准备可选的补分查找表，避免首次符合条件的查询承担初始化开销；不改变序列化数据。 |
 | `posting_cache_capacity_bytes` | uint64 | `0` | 磁盘读取后端的倒排 term LRU 缓存容量，单位为字节；`0` 关闭。内存和 mmap 后端不填充此缓存。 |
 | `term_io` | object | `{"type": "reader_io"}` | 加载后保存 term-first posting 的后端。 |
 | `rerank_io` | object | `{"type": "block_memory_io"}` | 保存重排向量的后端。 |
@@ -131,6 +132,8 @@ SINDI_V2 仍保留 term-first posting 布局。发布时间过滤支持 mutable�
 | 参数 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `n_candidate` | int | `0` | 粗排候选数量；`0` 使用根据 `topk` 推导的索引默认值。 |
+| `refinement_candidate_limit` | uint32 | `0` | 精排前的可选内存候选集大小。大于有效 `n_candidate` 时，在支持的检索路径上启用补分。 |
+| `rerank_prefetch_candidates` | uint32 | 有效 `n_candidate` | 补分期间提前精排的候选数，仅在补分生效时使用；`0` 关闭预取，最大不超过最终候选预算。 |
 | `window_parallelism` | integer | `1` | 请求执行槽位数，包含调用线程，范围 `[1,16]`；符合条件的immutable内存KNN在分区内完成累分、过滤和候选维护。 |
 | `parallel_n_candidate_ratio` | number | `2` | 总局部容量倍率R，有限且>=1；归并精排候选仍不超过N。 |
 | `parallel_rerank_reads` | bool | `false` | 在现有槽位上限内并行多个AsyncIO/libaio精排读取批次。 |
@@ -147,6 +150,39 @@ SINDI_V2 仍保留 term-first posting 布局。发布时间过滤支持 mutable�
 SINDI V2 会根据构建阶段的 `doc_prune_ratio` 与检索阶段的 `query_prune_ratio`
 自动选择堆插入策略。按当前 `0.1` 阈值，当两个比例都 `<= 0.1` 时，使用基于距离数组的
 入堆路径；只要任一比例大于 `0.1`，就使用基于 term-list 的入堆路径。
+
+### 可选的候选补分与预取
+
+补分先扩大粗排候选集，补上粗排未扫描的 query term 和 posting 尾部贡献，再选出最多
+有效 `n_candidate` 个候选进行精排。它只使用文档剪枝后保留下来的倒排数据，无法恢复构建时
+已经丢弃的值，因此候选选择和召回率可能与未开启补分时不同。倒排查找表和高频 term 目录
+只依赖文档数据，不需要用 query 训练。
+
+```json
+{"sindi_v2":{"query_prune_ratio":0.2,"n_candidate":150,"refinement_candidate_limit":450}}
+```
+
+该路径支持常规 KNN，要求 immutable 内存 FP16 倒排、正数 `doc_prune_ratio`、文件或
+ReaderIO 后端的 FP16 精排数据，以及基于 term-list 的候选收集路径。用户过滤器和删除过滤器
+仍遵守回调额度。范围检索、reasoning、host/date 路由及其他索引布局继续使用原路径。
+候选集大小默认为 `0`，保持原有检索行为；无需另设启用开关或筛选模式参数。
+
+使用异步 I/O 后端时，预取在补分期间提前计算粗排靠前候选的精排分数。最终精排按 ID 复用命中
+结果，只读取其余候选，并保留最终候选顺序。被淘汰候选的预取可能增加 I/O；申请辅助线程失败
+或可选读取失败时，回退到前台读取。查询释放数据前会等待所有已提交任务结束。
+启用分区并行时，候选配额作用于 `refinement_candidate_limit`；补分按完整 window 划分工作，
+与预取、最终读取共用单次请求的槽位预算。串行检索最多从有界共享线程池使用一个预取辅助线程。
+这条路径使用容量受限的较大异步读取批次，仅在补分启用时生效。
+
+查找表默认在首个符合条件的请求中延迟创建，额外内存计入 `GetMemoryUsage()`，不写入索引文件。
+如需将这部分仅依赖文档的初始化移出首条查询，可在加载前的 `index_param` 中设置
+`"refinement_prepare_on_load":true`，默认值为 `false`。该运行时策略兼容已有索引文件，并在
+加载返回前完成初始化。依赖 query 的候选集和临时空间仍在每次请求中分配。
+
+开启 `profile_search` 后，`sindi_v2_refinement_candidates`、`sindi_v2_refinement_slots`
+和 `sindi_v2_refinement_us` 表示补分工作；`sindi_v2_prefetch_issued`、
+`sindi_v2_prefetch_reused`、`sindi_v2_prefetch_slots`、`sindi_v2_prefetch_worker_us`
+和 `sindi_v2_prefetch_wait_us` 表示预取数量、命中和重叠耗时。重叠阶段的时间不能直接相加。
 
 ### 分区并行 KNN
 

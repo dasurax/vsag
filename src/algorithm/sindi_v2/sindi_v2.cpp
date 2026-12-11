@@ -38,10 +38,12 @@
 #include "impl/searcher/search_execution_context.h"
 #include "index_feature_list.h"
 #include "inner_string_params.h"
+#include "io/policy/libaio_batch_read.h"
 #include "io/reader_io/reader_io_parameter.h"
 #include "quantization/sparse_quantization/sparse_quantizer_parameter.h"
 #include "simd/bf16_simd.h"
 #include "simd/fp16_simd.h"
+#include "sindi_rerank_prefetch.h"
 #include "storage/empty_index_binary_set.h"
 #include "storage/serialization.h"
 #include "storage/serialization_tags.h"
@@ -349,6 +351,7 @@ SINDIV2::CheckAndMappingExternalParam(const JsonType& external_param,
         SPARSE_DMQ_SHARED_CODEBOOK_THRESHOLD,
         SPARSE_IMMUTABLE,
         "posting_cache_capacity_bytes",
+        "refinement_prepare_on_load",
         "rerank_layout",
         "term_io",
         "rerank_io",
@@ -1031,6 +1034,7 @@ SINDIV2::knn_search(const DatasetPtr& query,
 
     auto result = search_impl<KNN_SEARCH>(computer,
                                           inner_param,
+                                          search_param,
                                           search_allocator,
                                           use_term_lists_heap_insert,
                                           query_context,
@@ -1052,6 +1056,7 @@ template <InnerSearchMode mode>
 DatasetPtr
 SINDIV2::search_impl(const SparseTermComputerPtr& computer,
                      const InnerSearchParam& inner_param,
+                     const SINDIV2SearchParameter& search_param,
                      Allocator* allocator,
                      bool use_term_lists_heap_insert,
                      SindiQueryContext& query_context,
@@ -1076,6 +1081,29 @@ SINDIV2::search_impl(const SparseTermComputerPtr& computer,
         metadata_route, window_size_, min_window_id, max_window_id);
     const bool has_effective_query_terms = not computer->sorted_query_.empty();
     Vector<BucketIdType> visited_windows(allocator);
+
+    const SindiCandidateRefiner* refiner = nullptr;
+    const uint64_t shortlist_limit = search_param.refinement_candidate_limit;
+    if constexpr (mode == KNN_SEARCH) {
+        if (shortlist_limit > inner_param.ef && use_term_lists_heap_insert &&
+            has_effective_query_terms && reasoning_ctx == nullptr &&
+            metadata_route.kind == SindiHostRouteKind::UNFILTERED && can_refine_disk_candidates()) {
+            QueryProfileTimer timer(profile.enabled ? &profile.prepare_ns : nullptr);
+            refiner = &prepare_refinement();
+        }
+    }
+    Vector<SindiCandidateRefiner::Candidate> shortlist(allocator);
+    float shortlist_cutoff = 0.0F;
+    std::vector<uint32_t> refinement_terms;
+    if (refiner != nullptr) {
+        shortlist.reserve(2 * std::min<uint64_t>(shortlist_limit, cur_element_count_));
+        if (parallel == nullptr) {
+            refinement_terms = refiner->PrepareQuery(computer);
+        }
+        profile.refinement_execution.resources = parallel ? parallel->resources.get() : nullptr;
+        profile.refinement_execution.requested = parallel ? parallel->requested : 1;
+        profile.refinement_execution.profile_cpu = profile.profile_cpu;
+    }
 
     const auto consume_window = [&](uint32_t window_id,
                                     const SparseTermComputerPtr& computer,
@@ -1157,6 +1185,17 @@ SINDIV2::search_impl(const SparseTermComputerPtr& computer,
                     break;
                 }
             }
+        } else if (refiner != nullptr) {
+            filter_callback_limit_reached =
+                refiner->CollectWindowCandidates(dists.data(),
+                                                 window_id,
+                                                 computer,
+                                                 query_context,
+                                                 filter,
+                                                 shortlist_limit,
+                                                 shortlist_cutoff,
+                                                 shortlist,
+                                                 filter_callback_remaining);
         } else if (use_term_lists_heap_insert) {
             filter_callback_limit_reached =
                 term_datacell_->InsertHeapByWindow(dists.data(),
@@ -1223,10 +1262,14 @@ SINDIV2::search_impl(const SparseTermComputerPtr& computer,
             }
         }
         profile.routed_windows = windows.size();
+        auto partition_search = inner_param;
+        if (refiner != nullptr) {
+            partition_search.ef = shortlist_limit;
+        }
         SindiPartitionSearchRequest request{windows,
                                             term_datacell_,
                                             computer,
-                                            inner_param,
+                                            partition_search,
                                             [this, &metadata_route](uint32_t window) {
                                                 return not metadata_filter_.RequiresFullTermScan(
                                                     metadata_route, window, window_size_);
@@ -1264,8 +1307,16 @@ SINDIV2::search_impl(const SparseTermComputerPtr& computer,
                 query_context.scanned_postings = 0;
                 {
                     QueryProfileTimer timer(profile.enabled ? &compute_ns : nullptr);
-                    term_datacell_->QueryWindow(
-                        dists.data(), window, computer, use_term_lists_heap_insert, query_context);
+                    if (refiner != nullptr) {
+                        refiner->QueryWindow(
+                            dists.data(), window, computer, query_context, refinement_terms);
+                    } else {
+                        term_datacell_->QueryWindow(dists.data(),
+                                                    window,
+                                                    computer,
+                                                    use_term_lists_heap_insert,
+                                                    query_context);
+                    }
                 }
                 profile.batch_ns += compute_ns;
                 profile.caller_compute_ns += compute_ns;
@@ -1277,6 +1328,71 @@ SINDIV2::search_impl(const SparseTermComputerPtr& computer,
                 break;
             }
         }
+    }
+    const auto& full_query = original_query ? *original_query : computer->raw_query_;
+    SindiRerankPrefetch prefetch(profile.enabled || profile.profile_cpu ? &profile : nullptr);
+    if (refiner != nullptr) {
+        while (!heap.empty()) {
+            shortlist.push_back(heap.top());
+            heap.pop();
+        }
+        if (shortlist.size() > shortlist_limit) {
+            std::nth_element(shortlist.begin(),
+                             shortlist.begin() + static_cast<int64_t>(shortlist_limit),
+                             shortlist.end());
+            shortlist.resize(shortlist_limit);
+        }
+        profile.refinement_candidates = shortlist.size();
+        if (param_->rerank_io_parameter->Kind() == IOKind::ASYNC &&
+            (inner_param.time_cost == nullptr || !inner_param.time_cost->CheckOvertime())) {
+            const auto budget = std::min<uint64_t>(
+                search_param.rerank_prefetch_candidates.value_or(inner_param.ef), inner_param.ef);
+            const bool started = prefetch.Start(
+                shortlist,
+                budget,
+                [this, &full_query, statistics](
+                    const InnerIdType* ids, float* scores, uint64_t count) {
+                    // A caller-supplied allocator may be confined to the calling thread.
+                    static thread_local auto scratch = SafeAllocator::FactoryDefaultAllocator();
+                    QueryContext context{.alloc = scratch.get(),
+                                         .stats = statistics,
+                                         .distance_phase = DistanceEvaluationPhase::RERANK};
+                    ScopedLargeBatchRead large_batch;
+                    auto computer = rerank_flat_->FactoryComputer(&full_query);
+                    rerank_flat_->Query(
+                        scores, computer, ids, static_cast<InnerIdType>(count), &context);
+                },
+                parallel ? parallel->resources.get() : nullptr,
+                parallel && search_param.parallel_rerank_reads ? parallel->requested - 1 : 1);
+            profile.prefetch_slots = prefetch.Slots();
+            if (started && parallel) {
+                profile.refinement_execution.requested -= prefetch.Slots();
+                profile.refinement_execution.caller_reserved = true;
+                if (profile.rerank_execution.resources) {
+                    profile.rerank_execution.requested -= prefetch.Slots();
+                    profile.rerank_execution.caller_reserved = true;
+                }
+            }
+        }
+        {
+            QueryProfileTimer timer(profile.enabled ? &profile.refinement_ns : nullptr);
+            if (!refiner->Refine(computer,
+                                 shortlist,
+                                 inner_param.time_cost.get(),
+                                 &profile.refinement_execution,
+                                 parallel == nullptr ? &refinement_terms : nullptr) &&
+                statistics != nullptr) {
+                statistics->is_timeout.store(true, std::memory_order_relaxed);
+            }
+        }
+        if (shortlist.size() > inner_param.ef) {
+            std::nth_element(shortlist.begin(),
+                             shortlist.begin() + static_cast<int64_t>(inner_param.ef),
+                             shortlist.end());
+            shortlist.resize(inner_param.ef);
+        }
+        // Keep the same (distance, ID) order as shortlist selection, including tied scores.
+        heap = MaxHeap(CompareByFirst{true}, std::move(shortlist));
     }
     profile.DigestCandidates(heap);
 
@@ -1376,11 +1492,17 @@ SINDIV2::search_impl(const SparseTermComputerPtr& computer,
         }
         {
             QueryProfileTimer timer(profile.enabled ? &profile.rerank_ns : nullptr);
-            rerank_flat_->Query(rerank_dists.data(),
-                                rerank_computer,
-                                candidate_ids.data(),
-                                static_cast<InnerIdType>(candidate_size),
-                                &rerank_context);
+            ScopedLargeBatchRead large_batch(refiner != nullptr);
+            prefetch.Rerank(candidate_ids.data(),
+                            rerank_dists.data(),
+                            candidate_size,
+                            [&](const InnerIdType* ids, float* scores, uint64_t count) {
+                                rerank_flat_->Query(scores,
+                                                    rerank_computer,
+                                                    ids,
+                                                    static_cast<InnerIdType>(count),
+                                                    &rerank_context);
+                            });
         }
         profile.CheckDeadline();
         QueryProfileTimer output_timer(profile.enabled ? &profile.output_ns : nullptr);
@@ -1504,6 +1626,7 @@ SINDIV2::RangeSearch(const DatasetPtr& query,
     auto result =
         search_impl<RANGE_SEARCH>(computer,
                                   inner_param,
+                                  search_param,
                                   allocator_,
                                   sparse_query.len_ != 0 && UseTermListsHeapInsert(search_param),
                                   query_context,
@@ -1718,6 +1841,7 @@ SINDIV2::SearchWithRequest(const SearchRequest& request) const {
     if (is_range) {
         result = search_impl<RANGE_SEARCH>(computer,
                                            inner_param,
+                                           search_param,
                                            search_allocator,
                                            use_term_lists_heap_insert,
                                            query_context,
@@ -1730,6 +1854,7 @@ SINDIV2::SearchWithRequest(const SearchRequest& request) const {
     } else {
         result = search_impl<KNN_SEARCH>(computer,
                                          inner_param,
+                                         search_param,
                                          search_allocator,
                                          use_term_lists_heap_insert,
                                          query_context,
@@ -1766,6 +1891,56 @@ SINDIV2::AttachReasoningReport(const DatasetPtr& dataset_results,
     reasoning_ctx->DiagnoseExpectedTargets();                     // [reasoning]
     dataset_results->Reasoning(reasoning_ctx->GenerateReport());  // [reasoning]
 }
+bool
+SINDIV2::can_refine_disk_candidates() const {
+    if (!immutable_enabled_ || doc_prune_ratio_ <= 0.0F ||
+        dynamic_cast<const ImmutableSindiTermDataCell*>(term_datacell_.get()) == nullptr ||
+        sparse_value_quant_type_ != SparseValueQuantizationType::FP16 ||
+        rerank_type_ != SPARSE_RERANK_TYPE_FP16 || rerank_flat_ == nullptr ||
+        param_->rerank_io_parameter == nullptr) {
+        return false;
+    }
+    const auto io = param_->rerank_io_parameter->GetTypeName();
+    return io == IO_TYPE_VALUE_BUFFER_IO || io == IO_TYPE_VALUE_MMAP_IO ||
+           io == IO_TYPE_VALUE_ASYNC_IO || io == IO_TYPE_VALUE_URING_IO ||
+           io == IO_TYPE_VALUE_READER_IO;
+}
+
+const SindiCandidateRefiner&
+SINDIV2::prepare_refinement() const {
+    if (refinement_bytes_.load(std::memory_order_acquire) == 0) {
+        std::lock_guard<std::mutex> guard(refinement_mutex_);
+        if (refinement_bytes_.load(std::memory_order_relaxed) == 0) {
+            const auto& cell = dynamic_cast<const ImmutableSindiTermDataCell&>(*term_datacell_);
+            auto prepared = std::make_unique<SindiCandidateRefiner>(cell,
+                                                                    window_size_,
+                                                                    remap_term_ids_,
+                                                                    sparse_value_quant_type_,
+                                                                    quantization_params_,
+                                                                    cur_element_count_,
+                                                                    allocator_);
+            const auto bytes = prepared->GetMemoryUsage();
+            refiner_ = std::move(prepared);
+            refinement_bytes_.store(bytes, std::memory_order_release);
+        }
+    }
+    return *refiner_;
+}
+
+void
+SINDIV2::prepare_refinement_on_load() {
+    if (param_->refinement_prepare_on_load && cur_element_count_ != 0 &&
+        can_refine_disk_candidates()) {
+        prepare_refinement();
+    }
+}
+
+uint64_t
+SINDIV2::GetMemoryUsage() const {
+    return InnerIndexInterface::GetMemoryUsage() +
+           refinement_bytes_.load(std::memory_order_acquire);
+}
+
 void
 SINDIV2::cal_memory_usage() {
     auto memory = sizeof(SINDIV2);
@@ -1963,6 +2138,8 @@ SINDIV2::load_streaming_body(StreamReader& reader,
 void
 SINDIV2::read_streaming_body(StreamReader& reader, const MetadataPtr& metadata) {
     std::scoped_lock lock(this->global_mutex_);
+    refiner_.reset();
+    refinement_bytes_.store(0, std::memory_order_relaxed);
     const auto basic_info = metadata->Get(BASIC_INFO);
     CHECK_ARGUMENT(  // NOLINT(readability-simplify-boolean-expr)
         basic_info.Contains(SINDI_V2_TERM_LAYOUT_VERSION_KEY) &&
@@ -2142,6 +2319,7 @@ SINDIV2::read_streaming_body(StreamReader& reader, const MetadataPtr& metadata) 
     if (!loaded_host_metadata && !loaded_time_metadata) {
         metadata_filter_.Clear();
     }
+    this->prepare_refinement_on_load();
     this->cal_memory_usage();
 }
 
@@ -2259,6 +2437,8 @@ SINDIV2::Deserialize(std::istream& in_stream) {
 void
 SINDIV2::Deserialize(StreamReader& reader) {
     std::scoped_lock wlock(this->global_mutex_);
+    refiner_.reset();
+    refinement_bytes_.store(0, std::memory_order_relaxed);
     metadata_filter_.Clear();
 
     const auto serialized_base_offset = reader.GetCursor();
@@ -2388,6 +2568,7 @@ SINDIV2::Deserialize(StreamReader& reader) {
     } else if (has_time_metadata) {
         metadata_filter_.DeserializeTimeMetadata(reader, static_cast<uint64_t>(cur_element_count_));
     }
+    this->prepare_refinement_on_load();
     this->cal_memory_usage();
 }
 

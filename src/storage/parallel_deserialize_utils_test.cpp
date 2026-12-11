@@ -129,6 +129,26 @@ TEST_CASE("TaskBatch Destructor Surfaces Failures When Run Is Skipped",
           "[ut][parallel_deserialize_utils]") {
     auto pool = MakePool(2);
 
+    SECTION("pool future failures are retained even when the task never starts") {
+        class FailingPool : public vsag::DefaultThreadPool {
+        public:
+            FailingPool() : DefaultThreadPool(1) {
+            }
+            std::future<void>
+            Enqueue(std::function<void()> /*task*/) override {
+                std::promise<void> failed;
+                failed.set_exception(std::make_exception_ptr(std::runtime_error("pool failure")));
+                return failed.get_future();
+            }
+        } failing;
+        REQUIRE_THROWS_AS(
+            [&] {
+                vsag::TaskBatch batch(failing, 1);
+                batch.Submit([] {});
+            }(),
+            std::runtime_error);
+    }
+
     SECTION("skipped Run with a failing task rethrows from the destructor") {
         bool threw = false;
         try {

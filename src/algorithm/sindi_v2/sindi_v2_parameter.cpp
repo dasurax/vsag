@@ -237,6 +237,9 @@ SINDIV2Parameter::FromJson(const JsonType& json) {
         rerank_type != SPARSE_RERANK_TYPE_DMQ8 || rerank_layout == 0,
         "SINDIV2 rerank_type=dmq8 requires rerank_layout=0");
 
+    refinement_prepare_on_load =
+        json.Contains("refinement_prepare_on_load") && json["refinement_prepare_on_load"].GetBool();
+
     posting_cache_capacity_bytes = 0;
     if (json.Contains("posting_cache_capacity_bytes")) {
         const auto value = json["posting_cache_capacity_bytes"];
@@ -304,6 +307,9 @@ SINDIV2Parameter::ToJson() const {
     }
     if (immutable) {
         json[SPARSE_IMMUTABLE].SetBool(true);
+    }
+    if (refinement_prepare_on_load) {
+        json["refinement_prepare_on_load"].SetBool(true);
     }
     json["posting_cache_capacity_bytes"].SetUint64(posting_cache_capacity_bytes);
     json[SINDI_V2_RERANK_LAYOUT_KEY].SetInt(rerank_layout);
@@ -446,6 +452,16 @@ SINDIV2SearchParameter::FromJson(const JsonType& json) {
         n_candidate = DEFAULT_N_CANDIDATE;
     }
 
+    refinement_candidate_limit =
+        search_json.Contains("refinement_candidate_limit")
+            ? parse_uint32(search_json["refinement_candidate_limit"], "refinement_candidate_limit")
+            : 0;
+    rerank_prefetch_candidates.reset();
+    if (search_json.Contains("rerank_prefetch_candidates")) {
+        rerank_prefetch_candidates =
+            parse_uint32(search_json["rerank_prefetch_candidates"], "rerank_prefetch_candidates");
+    }
+
     if (search_json.Contains(LEGACY_USE_TERM_LISTS_HEAP_INSERT_KEY)) {
         logger::warn(
             "SINDI_V2 search parameter use_term_lists_heap_insert is ignored. "
@@ -459,6 +475,10 @@ SINDIV2SearchParameter::ToJson() const {
     json[INDEX_SINDI_V2].SetJson(JsonType());
     json[INDEX_SINDI_V2][SPARSE_QUERY_PRUNE_RATIO].SetFloat(query_prune_ratio);
     json[INDEX_SINDI_V2][SPARSE_N_CANDIDATE].SetInt(n_candidate);
+    json[INDEX_SINDI_V2]["refinement_candidate_limit"].SetUint64(refinement_candidate_limit);
+    if (rerank_prefetch_candidates.has_value()) {
+        json[INDEX_SINDI_V2]["rerank_prefetch_candidates"].SetUint64(*rerank_prefetch_candidates);
+    }
     json[INDEX_SINDI_V2][SPARSE_FILTER_CALLBACK_LIMIT].SetUint64(filter_callback_limit);
     json[INDEX_SINDI_V2][SPARSE_TERM_PRUNE_RATIO].SetFloat(term_prune_ratio);
     json[INDEX_SINDI_V2][SPARSE_TERM_RETAIN_THRESHOLD].SetUint64(term_retain_threshold);

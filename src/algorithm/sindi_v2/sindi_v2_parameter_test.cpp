@@ -482,3 +482,56 @@ TEST_CASE("SINDIV2 posting cache capacity", "[ut][SINDIV2Parameter]") {
             JsonType::Parse(std::string("{\"posting_cache_capacity_bytes\":") + invalid + "}")));
     }
 }
+
+TEST_CASE("SINDIV2 refinement preparation is a compatible opt-in load policy",
+          "[ut][SINDIV2Parameter]") {
+    auto json = JsonType::Parse(R"({"immutable":true})");
+    SINDIV2Parameter lazy;
+    lazy.FromJson(json);
+    REQUIRE_FALSE(lazy.refinement_prepare_on_load);
+    REQUIRE_FALSE(lazy.ToJson().Contains("refinement_prepare_on_load"));
+    json["refinement_prepare_on_load"].SetBool(true);
+    auto eager = std::make_shared<SINDIV2Parameter>();
+    eager->FromJson(json);
+    REQUIRE(eager->refinement_prepare_on_load);
+    REQUIRE(lazy.CheckCompatibility(eager));
+    SINDIV2Parameter restored;
+    restored.FromJson(eager->ToJson());
+    REQUIRE(restored.refinement_prepare_on_load);
+    REQUIRE_NOTHROW(SINDIV2::CheckAndMappingExternalParam(json, IndexCommonParam{}));
+    restored.FromJson(lazy.ToJson());
+    REQUIRE_FALSE(restored.refinement_prepare_on_load);
+    for (const auto* invalid : {"0", "1", "null", R"("true")", "[]", "{}"}) {
+        CAPTURE(invalid);
+        REQUIRE_THROWS(restored.FromJson(
+            JsonType::Parse(std::string(R"({"refinement_prepare_on_load":)") + invalid + "}")));
+    }
+}
+
+TEST_CASE("SINDIV2 refinement uses two optional search controls", "[ut][SINDIV2Parameter]") {
+    SINDIV2SearchParameter parameter;
+    parameter.FromJson(JsonType::Parse(R"({"sindi_v2":{}})"));
+    REQUIRE(parameter.refinement_candidate_limit == 0);
+    REQUIRE_FALSE(parameter.rerank_prefetch_candidates.has_value());
+    for (const uint32_t count : {0U, 144U, UINT32_MAX}) {
+        auto json = JsonType::Parse(R"({"sindi_v2":{"refinement_candidate_limit":450}})");
+        json["sindi_v2"]["rerank_prefetch_candidates"].SetUint64(count);
+        parameter.FromJson(json);
+        SINDIV2SearchParameter restored;
+        restored.FromJson(parameter.ToJson());
+        REQUIRE(restored.refinement_candidate_limit == 450);
+        REQUIRE(restored.rerank_prefetch_candidates == count);
+    }
+    parameter.FromJson(JsonType::Parse(R"({"sindi_v2":{"n_candidate":150}})"));
+    REQUIRE(parameter.refinement_candidate_limit == 0);
+    REQUIRE_FALSE(parameter.rerank_prefetch_candidates.has_value());
+    REQUIRE_FALSE(parameter.ToJson()["sindi_v2"].Contains("rerank_prefetch_candidates"));
+    for (const auto* key : {"refinement_candidate_limit", "rerank_prefetch_candidates"}) {
+        for (const auto* invalid : {"-1", "4294967296", "0.5", "null", "true", R"("144")"}) {
+            CAPTURE(key, invalid);
+            auto json = JsonType::Parse(R"({"sindi_v2":{}})");
+            json["sindi_v2"][key].SetJson(JsonType::Parse(invalid));
+            REQUIRE_THROWS(parameter.FromJson(json));
+        }
+    }
+}

@@ -14,6 +14,7 @@
 
 #include "impl/searcher/search_execution_context.h"
 #include "impl/searcher/search_execution_demand.h"
+#include "io/policy/libaio_batch_read.h"
 #include "unittest.h"
 #include "vsag/engine.h"
 #if HAVE_LIBAIO
@@ -25,12 +26,18 @@ TEST_CASE("Sparse read execution preserves range coverage and releases admission
           "[ut][SparseReadExecution]") {
     const uint32_t background_workers = GENERATE(0U, 3U);
     const auto release = GENERATE(SearchExecutionRelease::PHASE, SearchExecutionRelease::TASK);
+    const bool wide = GENERATE(false, true);
+    ScopedLargeBatchRead batch_policy(wide);
     SearchExecutionContext resources(background_workers, release);
     SparseReadExecution execution;
     execution.resources = &resources;
     execution.requested = 4;
     std::array<std::atomic<uint32_t>, 301> visits{};
+    std::atomic<bool> policy_matches{true};
     ReadSparseRanges(execution, visits.size(), [&](uint64_t first, uint64_t count) {
+        if (ScopedLargeBatchRead::Enabled() != wide) {
+            policy_matches = false;
+        }
         for (uint64_t i = first; i < first + count; ++i) {
             ++visits[i];
         }
@@ -40,6 +47,11 @@ TEST_CASE("Sparse read execution preserves range coverage and releases admission
     }
     REQUIRE(resources.busy == 0);
     REQUIRE(resources.callers == 0);
+    REQUIRE(policy_matches.load());
+    if (resources.pool) {
+        REQUIRE_FALSE(
+            resources.pool->GeneralEnqueue([] { return ScopedLargeBatchRead::Enabled(); }).get());
+    }
     REQUIRE(execution.read_sum_ns == 0);
     REQUIRE(execution.worker_cpu_ns == 0);
 #if HAVE_LIBAIO
@@ -367,4 +379,86 @@ TEST_CASE("Isolated read submission failure drains accepted work and returns eve
     REQUIRE(resources.reads->GetSnapshot().busy == 0);
 }
 #endif
+}  // namespace vsag
+
+namespace vsag {
+
+TEST_CASE("Sparse CPU tasks share admission but not isolated read permits",
+          "[ut][SparseReadExecution][concurrent]") {
+    SearchExecutionContext resources(3);
+    resources.reads = std::make_unique<SearchReadResources>(1);
+    REQUIRE(resources.reads->TryReserve(1) == 1);
+    SparseReadExecution execution;
+    execution.resources = &resources;
+    execution.requested = 4;
+    execution.profile_cpu = true;
+    const auto caller = std::this_thread::get_id();
+    std::vector<std::vector<uint64_t>> scratch;
+    std::array<std::atomic<uint32_t>, 7> visits{};
+    run_sparse_tasks(
+        execution,
+        visits.size(),
+        [&](uint32_t slot, uint64_t first, uint64_t count) {
+            scratch[slot].push_back(first);
+            for (uint64_t i = first; i < first + count; ++i) {
+                ++visits[i];
+            }
+        },
+        [&](uint32_t slots) {
+            REQUIRE(std::this_thread::get_id() == caller);
+            REQUIRE(slots == execution.granted);
+            scratch.resize(slots);
+        });
+    REQUIRE(execution.granted == std::min(4U, resources.slots));
+    for (const auto& visited : visits) {
+        REQUIRE(visited.load() == 1);
+    }
+    REQUIRE(resources.busy == 0);
+    REQUIRE(resources.callers == 0);
+    REQUIRE(resources.reads->GetSnapshot().busy == 1);
+    REQUIRE(resources.reads->failures.load() == 0);
+    resources.reads->Release(1);
+
+    for (const bool prepare_fails : {false, true}) {
+        std::atomic<uint32_t> running{0};
+        REQUIRE_THROWS_AS(run_sparse_tasks(
+                              execution,
+                              visits.size(),
+                              [&](uint32_t slot, uint64_t, uint64_t) {
+                                  ++running;
+                                  std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                                  --running;
+                                  if (slot == execution.granted - 1) {
+                                      throw std::runtime_error("CPU worker failure");
+                                  }
+                              },
+                              [&](uint32_t) {
+                                  if (prepare_fails) {
+                                      throw std::runtime_error("scratch preparation failure");
+                                  }
+                              }),
+                          std::runtime_error);
+        REQUIRE(running.load() == 0);
+        REQUIRE(resources.busy == 0);
+        REQUIRE(resources.callers == 0);
+        REQUIRE(resources.reads->failures.load() == 0);
+    }
+    if (resources.pool) {
+        resources.pool
+            ->GeneralEnqueue([&] {
+                SparseReadExecution nested;
+                nested.resources = &resources;
+                nested.requested = 4;
+                uint64_t seen = 0;
+                run_sparse_tasks(nested, visits.size(), [&](uint32_t, uint64_t, uint64_t count) {
+                    seen += count;
+                });
+                if (nested.granted != 1 || seen != visits.size()) {
+                    throw std::logic_error("nested CPU work did not stay inline");
+                }
+            })
+            .get();
+    }
+}
+
 }  // namespace vsag

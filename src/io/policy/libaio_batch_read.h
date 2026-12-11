@@ -17,6 +17,33 @@
 #include "io/core/io_environment.h"
 #include "io/policy/sequential_batch_read.h"
 
+namespace vsag {
+
+// Only the FP16 rerank operation that requested the wider queue may select it.
+class ScopedLargeBatchRead {
+public:
+    explicit ScopedLargeBatchRead(bool use_large_batch = true) : previous_(enabled) {
+        enabled = use_large_batch;
+    }
+    ~ScopedLargeBatchRead() {
+        enabled = previous_;
+    }
+    ScopedLargeBatchRead(const ScopedLargeBatchRead&) = delete;
+    ScopedLargeBatchRead&
+    operator=(const ScopedLargeBatchRead&) = delete;
+
+    static bool
+    Enabled() {
+        return enabled;
+    }
+
+private:
+    bool previous_;
+    inline static thread_local bool enabled{false};
+};
+
+}  // namespace vsag
+
 #if HAVE_LIBAIO
 
 #include <cstdint>

@@ -17,11 +17,12 @@
 
 #if HAVE_LIBAIO
 
-#include <cstring>
+#include <vector>
 
 #include "libaio.h"
 #include "utils/resource_object.h"
 #include "utils/resource_object_pool.h"
+#include "vsag_exception.h"
 
 namespace vsag {
 
@@ -34,59 +35,53 @@ namespace vsag {
  */
 class IOContext : public ResourceObject {
 public:
-    /**
-     * @brief Constructs an IOContext with default request count.
-     *
-     * Initializes the libaio context and allocates iocb structures for requests.
-     */
-    IOContext() {
-        std::memset(&ctx_, 0, sizeof(ctx_));
-        io_setup(DEFAULT_REQUEST_COUNT, &this->ctx_);
-        for (int i = 0; i < DEFAULT_REQUEST_COUNT; ++i) {
-            this->cb_[i] = static_cast<iocb*>(malloc(sizeof(struct iocb)));
+    static constexpr uint32_t DEFAULT_REQUEST_COUNT = 100;
+    static constexpr uint32_t LARGE_REQUEST_COUNT = 256;
+
+    explicit IOContext(uint32_t capacity = DEFAULT_REQUEST_COUNT)
+        : cb_(capacity), events_(capacity), storage_(capacity) {
+        int result = io_setup(static_cast<int>(capacity), &ctx_);
+        if (result != 0 && capacity > DEFAULT_REQUEST_COUNT) {
+            // A busy host can reach the kernel AIO event limit. Keep the usual batch size available.
+            result = io_setup(DEFAULT_REQUEST_COUNT, &ctx_);
+            events_.resize(DEFAULT_REQUEST_COUNT);
+        }
+        if (result != 0) {
+            throw VsagException(ErrorType::INTERNAL_ERROR,
+                                "io_setup failed with result " + std::to_string(result));
+        }
+        for (uint32_t i = 0; i < capacity; ++i) {
+            cb_[i] = &storage_[i];
         }
     }
 
-    /**
-     * @brief Destructor that destroys the libaio context and frees iocb structures.
-     */
     ~IOContext() override {
-        io_destroy(this->ctx_);
-        for (int i = 0; i < DEFAULT_REQUEST_COUNT; ++i) {
-            free(this->cb_[i]);
+        if (ctx_ != nullptr) {
+            io_destroy(ctx_);
         }
-    };
-
-    /**
-     * @brief Resets the context for reuse (no state to reset).
-     */
-    void
-    Reset() override {};
-
-    /**
-     * @brief Returns the memory usage of this context.
-     *
-     * Only counts heap-allocated iocb structures, as events_ array is inline member.
-     *
-     * @return Memory usage in bytes (sizeof(IOContext) plus heap-allocated iocb pointers).
-     */
-    uint64_t
-    GetMemoryUsage() const override {
-        return sizeof(IOContext) + DEFAULT_REQUEST_COUNT * sizeof(struct iocb);
     }
 
-public:
-    /// Default number of concurrent AIO requests supported.
-    static constexpr int64_t DEFAULT_REQUEST_COUNT = 100;
+    void
+    Reset() override {
+    }
 
-    /// The libaio context handle.
-    io_context_t ctx_;
+    [[nodiscard]] uint32_t
+    Capacity() const {
+        return static_cast<uint32_t>(events_.size());
+    }
 
-    /// Array of IO control blocks for submitting requests.
-    struct iocb* cb_[DEFAULT_REQUEST_COUNT];
+    [[nodiscard]] uint64_t
+    GetMemoryUsage() const override {
+        return sizeof(IOContext) + cb_.capacity() * sizeof(iocb*) +
+               events_.capacity() * sizeof(io_event) + storage_.capacity() * sizeof(iocb);
+    }
 
-    /// Array of IO events for receiving completion notifications.
-    struct io_event events_[DEFAULT_REQUEST_COUNT];
+    io_context_t ctx_{nullptr};
+    std::vector<iocb*> cb_;
+    std::vector<io_event> events_;
+
+private:
+    std::vector<iocb> storage_;
 };
 
 /// Pool type for managing reusable IOContext objects.

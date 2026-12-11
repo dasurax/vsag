@@ -13,6 +13,7 @@ class SearchExecutionContext;
 struct SparseReadExecution {
     SearchExecutionContext* resources{nullptr};
     uint32_t requested{1};
+    bool caller_reserved{false};
     bool profile_search{false};
     bool profile_cpu{false};
     uint32_t granted{1};
@@ -41,4 +42,11 @@ void
 ReadSparseRanges(SparseReadExecution& execution,
                  uint64_t count,
                  const std::function<void(uint64_t, uint64_t)>& read);
+// CPU work shares the query admission ledger, never the isolated I/O pool. Preparation
+// runs on the caller after admission and before submission, for non-thread-safe allocators.
+void
+run_sparse_tasks(SparseReadExecution& execution,
+                 uint64_t count,
+                 const std::function<void(uint32_t, uint64_t, uint64_t)>& task,
+                 const std::function<void(uint32_t)>& prepare = {});
 }  // namespace vsag

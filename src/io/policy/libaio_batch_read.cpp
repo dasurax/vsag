@@ -69,7 +69,7 @@ wait_for_submitted(AioContextLease& context_lease, int64_t submitted) {
         int result = io_getevents(context->ctx_,
                                   submitted - completed,
                                   submitted - completed,
-                                  context->events_ + completed,
+                                  context->events_.data() + completed,
                                   nullptr);
         if (result == -EINTR) {
             continue;
@@ -77,7 +77,7 @@ wait_for_submitted(AioContextLease& context_lease, int64_t submitted) {
         if (result < 0) {
             (void)io_destroy(context->ctx_);
             context->ctx_ = nullptr;
-            if (io_setup(IOContext::DEFAULT_REQUEST_COUNT, &context->ctx_) != 0) {
+            if (io_setup(static_cast<int>(context->Capacity()), &context->ctx_) != 0) {
                 context_lease.MarkUnusable();
                 throw VsagException(ErrorType::INTERNAL_ERROR,
                                     "io_getevents failed and libaio context recreation failed");
@@ -89,15 +89,23 @@ wait_for_submitted(AioContextLease& context_lease, int64_t submitted) {
     }
 }
 
+IOContextPool*
+select_context_pool(IOContextPool* pool) {
+    if (ScopedLargeBatchRead::Enabled()) {
+        static IOContextPool wide_pool(0, nullptr, IOContext::LARGE_REQUEST_COUNT);
+        return &wide_pool;
+    }
+    return pool;
+}
+
 template <typename Destination>
 bool
 execute(IOContextPool* pool, const PosixFile& file, uint64_t count, Destination&& destination) {
-    AioContextLease context_lease(pool);
+    AioContextLease context_lease(select_context_pool(pool));
     const auto& context = context_lease.Get();
     uint64_t completed_requests = 0;
     while (completed_requests < count) {
-        uint64_t slice_size =
-            std::min<uint64_t>(IOContext::DEFAULT_REQUEST_COUNT, count - completed_requests);
+        uint64_t slice_size = std::min<uint64_t>(context->Capacity(), count - completed_requests);
         struct PendingRead {
             DirectReadBuffer buffer;
             uint8_t* destination{nullptr};
@@ -133,8 +141,9 @@ execute(IOContextPool* pool, const PosixFile& file, uint64_t count, Destination&
         const auto requested_submit = static_cast<int64_t>(pending_reads.size());
         int64_t submitted_total = 0;
         while (submitted_total < requested_submit) {
-            int submitted = io_submit(
-                context->ctx_, requested_submit - submitted_total, context->cb_ + submitted_total);
+            int submitted = io_submit(context->ctx_,
+                                      requested_submit - submitted_total,
+                                      context->cb_.data() + submitted_total);
             if (submitted == -EINTR) {
                 continue;
             }

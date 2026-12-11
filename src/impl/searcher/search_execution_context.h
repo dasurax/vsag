@@ -67,6 +67,41 @@ public:
     SafeThreadPoolPtr pool;
 };
 
+// Pending helpers retain their read permit until joined or explicitly completed.
+class SearchReadReservation {
+public:
+    SearchReadReservation(SearchReadResources& resources, uint32_t wanted)
+        : owner(resources), remaining(resources.TryReserve(wanted)) {
+    }
+    ~SearchReadReservation() {
+        owner.Release(remaining.load());
+    }
+    void
+    Complete() {
+        --remaining;
+        owner.Release(1);
+    }
+    SearchReadResources& owner;
+    std::atomic<uint32_t> remaining;
+};
+class SearchReadCompletion {
+public:
+    explicit SearchReadCompletion(SearchReadReservation* reservation) : reservation_(reservation) {
+        if (reservation_ != nullptr) {
+            ++reservation_->owner.running;
+        }
+    }
+    ~SearchReadCompletion() {
+        if (reservation_ != nullptr) {
+            --reservation_->owner.running;
+            reservation_->Complete();
+        }
+    }
+
+private:
+    SearchReadReservation* reservation_;
+};
+
 uint32_t
 DefaultSearchReadWorkers(uint32_t cpu_slots);
 
@@ -108,15 +143,16 @@ public:
 // reservation alive until every submitted task has joined, including on errors.
 class SearchExecutionReservation {
 public:
-    explicit SearchExecutionReservation(SearchExecutionContext& resources) : owner(resources) {
+    explicit SearchExecutionReservation(SearchExecutionContext& resources, bool count_caller = true)
+        : owner(resources), count_caller_(count_caller) {
         std::lock_guard<std::mutex> guard(owner.mutex);
-        ++owner.callers;
+        owner.callers += static_cast<uint32_t>(count_caller_);
     }
     ~SearchExecutionReservation() {
         {
             std::lock_guard<std::mutex> guard(owner.mutex);
             owner.busy -= extra;
-            --owner.callers;
+            owner.callers -= static_cast<uint32_t>(count_caller_);
         }
         owner.NotifyCapacity();
     }
@@ -143,6 +179,9 @@ public:
     SearchExecutionContext& owner;
     uint32_t extra{0};
     uint32_t completed{0};
+
+private:
+    bool count_caller_;
 };
 // This guard belongs to the running task, never to its queued callable copy.
 // Rejected/unstarted submissions remain owned by the enclosing reservation.
