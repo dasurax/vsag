@@ -30,6 +30,8 @@ src/algorithm/sindi_v2/sindi_v2_test.cpp
   s_09fab74b934fc5::t_bc11ca23eb3d4e 3251-3253
   s_09fab74b934fc5::t_14dbf5c0a77946 3255-3257,3291-3293
   s_09fab74b934fc5::t_2bec4608c5eafb 3329
+  s_09fab74b934fc5::t_d142f7d84076e2 2951-3047,3070-3072,3084-3123,3131-3164,3172-3190,3204-3229,3258-3290
+  s_09fab74b934fc5::t_a424dc6167e877 2950
 docs/docs/en/src/indexes/sindi_v2.md
   s_09fab74b934fc5::t_5f3c868fc3f1b9 184
   s_09fab74b934fc5::t_7436ef8cce903b 92
@@ -79,6 +81,12 @@ src/algorithm/sindi_v2/sindi_v2_parameter_test.cpp
   s_09fab74b934fc5::t_f0beec2fa4f2a4 485-537
 src/impl/searcher/search_execution_context.h
   s_09fab74b934fc5::t_87989aefa78960 111-112,114,120,147-149
+src/datacell/sparse_read_execution.h
+  s_09fab74b934fc5::t_d142f7d84076e2 16
+src/algorithm/sindi_v2/sindi_v2_parameter.h
+  s_09fab74b934fc5::t_d142f7d84076e2 18,71-73,97-98
+src/algorithm/sindi_v2/sindi_v2_parallel_search.h
+  s_09fab74b934fc5::t_d142f7d84076e2 20,86-94
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -108,9 +116,11 @@ src/impl/searcher/search_execution_context.h
     "t_7436ef8cce903b": 230,
     "t_7670a2651bcf84": 230,
     "t_888a044ab067b6": 230,
+    "t_a424dc6167e877": 239,
     "t_bd3831be3dcae9": 230,
     "t_be07f2618fd7dd": 230,
     "t_bfe4a2db3370a7": 230,
+    "t_d142f7d84076e2": 239,
     "t_db4e44c543bcb1": 230,
     "t_fae86574b69360": 230
   }
