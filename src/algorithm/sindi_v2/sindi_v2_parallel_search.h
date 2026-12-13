@@ -17,6 +17,7 @@
 #include "impl/searcher/sindi_cpu_timer.h"
 #include "impl/searcher/sindi_parallel_search.h"
 #include "query_context.h"
+#include "sindi_candidate_refiner.h"
 
 namespace vsag {
 
@@ -82,6 +83,15 @@ struct SindiV2SearchProfile {
     uint64_t slowest_window_postings{0};
     uint64_t consume_ns{0};
     uint64_t rerank_ns{0};
+    uint64_t refinement_ns{0};
+    uint64_t refinement_candidates{0};
+    SindiRefinementExecution refinement_execution;
+    uint32_t prefetch_slots{0};
+    uint64_t prefetch_issued{0};
+    uint64_t prefetch_scored{0};
+    uint64_t prefetch_reused{0};
+    uint64_t prefetch_wait_ns{0};
+    uint64_t prefetch_worker_ns{0};
     uint64_t output_ns{0};
     uint64_t computed_windows{0};
     uint64_t consumed_windows{0};

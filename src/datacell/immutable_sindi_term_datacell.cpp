@@ -185,7 +185,7 @@ ImmutableSindiTermDataCell::GetTermPostingView(uint32_t term_id, uint32_t window
         return {};
     }
     const auto& window = windows_[window_id];
-    const auto local_term = this->get_local_term(window, term_id);
+    const auto local_term = this->GetLocalTerm(window, term_id);
     if (not local_term.has_value()) {
         return {};
     }
@@ -312,8 +312,7 @@ ImmutableSindiTermDataCell::AppendWindow(const MutableSINDIWindow& term_list) {
 }
 
 std::optional<uint32_t>
-ImmutableSindiTermDataCell::get_local_term(const ImmutableSINDIWindow& window,
-                                           uint32_t term) const {
+ImmutableSindiTermDataCell::GetLocalTerm(const ImmutableSINDIWindow& window, uint32_t term) const {
     if (remap_term_ids_) {
         const auto it = std::lower_bound(
             window.sorted_global_terms.begin(), window.sorted_global_terms.end(), term);
@@ -335,7 +334,7 @@ ImmutableSindiTermDataCell::map_query_terms(const ImmutableSINDIWindow& window,
     mapped_terms.clear();
     mapped_terms.reserve(computer->pruned_len_);
     for (uint32_t it = 0; it < computer->pruned_len_; ++it) {
-        const auto local_term = this->get_local_term(window, computer->GetTerm(it));
+        const auto local_term = this->GetLocalTerm(window, computer->GetTerm(it));
         if (local_term.has_value() &&
             window.offsets[local_term.value()] != window.offsets[local_term.value() + 1]) {
             mapped_terms.emplace_back(local_term.value(), it);
@@ -351,11 +350,21 @@ ImmutableSindiTermDataCell::QueryWindow(float* dists,
                                         SindiQueryContext& query_context) const {
     CHECK_ARGUMENT(window_id < windows_.size(), "immutable SINDI window id out of range");
     const auto& window = windows_[window_id];
+    auto& mapped_terms = query_context.mapped_query_terms;
+    this->map_query_terms(window, computer, mapped_terms);
+    ScanMappedWindow(dists, window_id, computer, query_context);
+}
+
+void
+ImmutableSindiTermDataCell::ScanMappedWindow(float* dists,
+                                             uint32_t window_id,
+                                             const SparseTermComputerPtr& computer,
+                                             SindiQueryContext& query_context) const {
+    const auto& window = windows_[window_id];
+    const auto& mapped_terms = query_context.mapped_query_terms;
     if (query_context.record_scratch_ranges) {
         query_context.scratch_ranges_available = true;
     }
-    auto& mapped_terms = query_context.mapped_query_terms;
-    this->map_query_terms(window, computer, mapped_terms);
     for (uint32_t pos = 0; pos < mapped_terms.size(); ++pos) {
         const auto local_term = mapped_terms[pos].first;
         const auto query_term = mapped_terms[pos].second;
@@ -719,7 +728,7 @@ ImmutableSindiTermDataCell::CalcDistanceByInnerId(
     float ip = 0.0F;
     while (computer->HasNextTerm()) {
         const auto query_term = computer->NextTermIter();
-        const auto local_term = this->get_local_term(window, computer->GetTerm(query_term));
+        const auto local_term = this->GetLocalTerm(window, computer->GetTerm(query_term));
         if (not local_term.has_value()) {
             continue;
         }

@@ -82,6 +82,13 @@ public:
                       ImmutableSINDIWindow& window,
                       bool postings_sorted) const;
 
+    // Accumulate the caller's window-local mapping in its original query order.
+    void
+    ScanMappedWindow(float* dists,
+                     uint32_t window_id,
+                     const SparseTermComputerPtr& computer,
+                     SindiQueryContext& query_context) const;
+
     void
     QueryWindow(float* dists,
                 uint32_t window_id,
@@ -137,15 +144,15 @@ public:
         return windows_;
     }
 
+    [[nodiscard]] std::optional<uint32_t>
+    GetLocalTerm(const ImmutableSINDIWindow& window, uint32_t term) const;
+
 private:
     [[nodiscard]] SindiTermPostingView
     GetTermPostingView(uint32_t term_id, uint32_t window_id) const;
 
     [[nodiscard]] std::vector<sindi_datacell_utils::TermPostingRecord>
     CollectTermPostings() const;
-
-    std::optional<uint32_t>
-    get_local_term(const ImmutableSINDIWindow& window, uint32_t term) const;
 
     void
     map_query_terms(const ImmutableSINDIWindow& window,
