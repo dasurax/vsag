@@ -1,0 +1,24 @@
+src/algorithm/simq/simq.cpp
+  s_169e955688845e::t_b275eebc83cc18 1585,1589-1607
+  s_169e955688845e::t_b7038ed0be99a4 1608-1610
+tests/test_simq.cpp
+  s_169e955688845e::t_ebe30e72af4e0f 91-92,94-128
+  s_169e955688845e::t_04efc89205942c 93
+  s_169e955688845e::t_cd934c40398fd5 129-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "44a0bab95896bb04616b0f2fa3bb90473212a756",
+  "prompts": {},
+  "sessions": {
+    "s_169e955688845e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23247-c5b4-7093-81cb-6f27d895984c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}

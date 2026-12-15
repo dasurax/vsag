@@ -1,0 +1,43 @@
+src/algorithm/pyramid/pyramid_test.cpp
+  s_169e955688845e::t_b2dd11154f2be9 2673-2737
+src/algorithm/pyramid/pyramid_zparameters.cpp
+  s_169e955688845e::t_91171a9bc6e067 569-571
+src/simd/avx2.cpp
+  s_169e955688845e::t_f0663ee91afbae 67-68,70-80,82-90,92-95,1270-1273,1291-1293
+  s_169e955688845e::t_91171a9bc6e067 26,69,81,91,1269,1290
+src/algorithm/pyramid/pyramid.h
+  s_169e955688845e::t_91171a9bc6e067 646-647
+src/simd/rabitq_query_kernel.h
+  s_169e955688845e::t_91171a9bc6e067 1-44
+src/algorithm/pyramid/pyramid_zparameters.h
+  s_169e955688845e::t_91171a9bc6e067 112
+docs/docs/en/src/indexes/pyramid.md
+  s_169e955688845e::t_91171a9bc6e067 304
+src/algorithm/pyramid/pyramid_zparameters_test.cpp
+  s_169e955688845e::t_91171a9bc6e067 746,754,758
+docs/docs/zh/src/indexes/pyramid.md
+  s_169e955688845e::t_91171a9bc6e067 289
+src/simd/rabitq_simd_test.cpp
+  s_169e955688845e::t_91171a9bc6e067 829-838
+  s_169e955688845e::t_b2dd11154f2be9 24
+src/algorithm/pyramid/pyramid.cpp
+  s_169e955688845e::t_b2dd11154f2be9 56,1059-1060
+  s_169e955688845e::t_91171a9bc6e067 1083-1084,1208-1213,1302-1303,1394,4068-4069,4072-4078
+  s_169e955688845e::t_f0663ee91afbae 48,1057-1058,1061-1063,4082-4084
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "37f7e8bd07562b853143d83459f464e646a1a871",
+  "prompts": {},
+  "sessions": {
+    "s_169e955688845e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23247-c5b4-7093-81cb-6f27d895984c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}
