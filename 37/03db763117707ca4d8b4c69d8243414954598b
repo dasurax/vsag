@@ -1,0 +1,19 @@
+src/algorithm/pyramid/pyramid_test.cpp
+  s_e8f3d12ed6abcf::t_c3bacd9d643df7 3641-3643,3647-3648
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3703db763117707ca4d8b4c69d8243414954598b",
+  "prompts": {},
+  "sessions": {
+    "s_e8f3d12ed6abcf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27784-52d6-7f73-8dbc-8893a7a56818",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}
