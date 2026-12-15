@@ -26,7 +26,7 @@ add_subdirectory (mci)
 file (GLOB ALGORITHM_SRCS "*.cpp")
 list (FILTER ALGORITHM_SRCS EXCLUDE REGEX "_test.cpp")
 
-add_library (algorithm OBJECT ${ALGORITHM_SRCS})
+add_library (algorithm OBJECT ${ALGORITHM_SRCS} sindi_tiered/sindi_tiered.cpp)
 target_link_libraries (algorithm PRIVATE coverage_config vsag_src_common)
 maybe_add_dependencies (algorithm antlr4)
 
