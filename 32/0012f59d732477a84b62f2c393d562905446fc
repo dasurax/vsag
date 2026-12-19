@@ -1,0 +1,29 @@
+docs/docs/en/src/indexes/sindi_tiered.md
+  s_0e586dadc3aba8::t_83cf3479edd78d 69-76
+docs/docs/zh/src/indexes/sindi_tiered.md
+  s_0e586dadc3aba8::t_967c287da7711f 69-76
+src/algorithm/sindi_tiered/sindi_tiered.cpp
+  s_0e586dadc3aba8::t_43f1a368c4ef50 19,26,575-576,581-588,625-634,641,666-677
+src/algorithm/sindi_tiered/sindi_tiered_test.cpp
+  s_0e586dadc3aba8::t_2585f09fbecb24 13,17-18,894-1016
+src/algorithm/sindi_tiered/tiered_parallel.h
+  s_0e586dadc3aba8::t_e4d46aff42306b 1-212
+src/algorithm/sindi_tiered/tiered_postings.h
+  s_0e586dadc3aba8::t_d08b83cba7b05e 18,131-132,350,380-382,405-465,506-507,528,534-537
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "320012f59d732477a84b62f2c393d562905446fc",
+  "prompts": {},
+  "sessions": {
+    "s_0e586dadc3aba8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2725d-316e-7ab0-9d76-082b0519f5a7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}
