@@ -66,3 +66,11 @@ languages: cpp
 `query_prune_ratio` 取值为 [0, 1)，默认为 0。设为正值时，按查询权重从大到小保留前 `floor((1 - query_prune_ratio) × 词项数)` 项。非空查询至少保留一项。该设置只影响内存中的候选生成和分层计分。重排仍使用完整的查询向量。可选的 `timeout_ms` 是检索时间预算，超时请求会报错。
 
 手动模式下，`min_weight` 作用于所有倒排，`tail_threshold` 作用于头部以外的倒排，两者须满足 `0 ≤ min_weight ≤ tail_threshold < 16`。分层边界须满足 `0 < head_size < middle_end`。每块最多容纳 2^25 份文档，跨块合并后再做重排。
+
+### 窗口并行
+
+在 `sindi_tiered` 检索参数中将 `window_parallelism` 设为 1 到 16 的整数，包含调用线程，默认值为 1。通过绑定共享 SearchResource 的 Engine 创建索引后可使用辅助线程。块较小、调用来自同一工作线程池或无可用槽位时按串行执行。已有索引无需重建。
+
+辅助线程按不重叠的窗口范围累加头部和中部得分。调用线程按窗口顺序过滤并维护原候选集合，保留回调预算、同分顺序和尾部计分规则。并行度不会放大 `n_candidate`，精排沿用原配置。
+
+显式指定并行度或设置 `profile_cpu: true` 时，结果统计包含请求槽位数 `sindi_tiered_requested_slots`、实际获准的峰值槽位数 `sindi_tiered_granted_slots`、并行批数 `sindi_tiered_parallel_batches` 和回调次数 `sindi_tiered_filter_calls`。CPU 采样默认关闭。开启后，线程时钟可用时会记录调用线程 `sindi_tiered_caller_cpu_us` 与辅助线程合计 `sindi_tiered_worker_cpu_us`。

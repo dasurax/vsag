@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "tiered_parallel.h"
 #include "tiered_plan.h"
 #include "utils/timer.h"
 #include "vsag/dataset.h"
@@ -113,29 +114,6 @@ struct Config {
     float tail_threshold{0.045F};
 };
 
-struct Hit {
-    float score;
-    uint32_t row;
-
-    bool
-    operator<(const Hit& other) const {
-        return score > other.score || (score == other.score && row < other.row);
-    }
-};
-
-struct Cursor {
-    const uint32_t* next;
-    const uint32_t* end;
-    float scale;
-};
-
-struct Run {
-    const uint16_t* next;
-    const uint16_t* lengths;
-    float scale;
-    float bias;
-};
-
 // All search state belongs to one call. Only the terms present in the query
 // need initialized lookup rows.
 struct Scratch {
@@ -150,8 +128,8 @@ struct Scratch {
         }
     }
 
-    std::vector<Cursor> heads;
-    std::vector<Run> runs;
+    WindowCursors cursors;
+    WindowExecution execution;
     std::vector<Hit> hits;
     std::vector<float> lookup;
 };
@@ -369,7 +347,7 @@ public:
            Permit permit,
            Scratch& work) const {
         prepare(query, work);
-        if (work.heads.empty()) {
+        if (work.cursors.heads.empty()) {
             return;
         }
         const auto scan = [&]<unsigned bits>() {
@@ -399,55 +377,9 @@ private:
         const auto budget = late ? std::max(k, candidates) : k;
         uint64_t calls = 0;
         float cutoff = 0;
-        // Each nonzero head contribution is positive, so zero marks a new row.
-        // One extra slot absorbs duplicate writes after a full window.
-        alignas(64) std::array<float, width> scores;
-        alignas(64) std::array<uint16_t, width + 1> active;
-        for (uint32_t window = 0; window < windows_ && calls < limit; ++window) {
-            if ((window & 31U) == 0) {
-                work.CheckDeadline();
-            }
-            const uint64_t end = uint64_t(window + 1) << (bits + head_bits);
-            uint32_t used = 0;
-            for (auto& cursor : work.heads) {
-                if (cursor.next == cursor.end || *cursor.next >= end) {
-                    continue;
-                }
-                if (used == 0) {
-                    scores.fill(0.0F);
-                }
-                while (cursor.next != cursor.end && *cursor.next < end) {
-                    const auto entry = *cursor.next++;
-                    const auto local = (entry >> head_bits) & mask;
-                    active[used] = static_cast<uint16_t>(local);
-                    used += std::bit_cast<uint32_t>(scores[local]) == 0;
-                    scores[local] += cursor.scale * (entry & head_mask);
-                }
-            }
-            for (auto& run : work.runs) {
-                const auto size = run.lengths[window];
-                const auto* data = run.next;
-                run.next += size;
-                if (used == 0) {
-                    continue;
-                }
-                for (uint32_t j = 0; j < size; ++j) {
-                    const auto token = data[j];
-                    scores[token & mask] += run.bias + (token >> bits) * run.scale;
-                }
-            }
-            for (uint32_t j = 0; j < used && calls < limit; ++j) {
-                const auto local = active[j];
-                const auto score = scores[local];
-                if (score < cutoff) {
-                    continue;
-                }
-                const uint32_t doc = (window << bits) + local;
-                ++calls;
-                if (!permit(doc)) {
-                    continue;
-                }
-                const Hit hit{score, doc};
+        auto consume = [&](Hit hit) {
+            ++calls;
+            if (permit(hit.row)) {
                 if (late) {
                     hits.push_back(hit);
                     if (hits.size() >= 2ULL * budget) {
@@ -470,7 +402,67 @@ private:
                     }
                 }
             }
-        }
+            return calls < limit;
+        };
+        auto scan = [&](WindowCursors& cursors,
+                        uint32_t first,
+                        uint32_t past,
+                        const float& floor,
+                        auto& emit,
+                        const std::atomic<bool>* cancelled) {
+            // Each nonzero head contribution is positive, so zero marks a new row.
+            // One extra slot absorbs duplicate writes after a full window.
+            alignas(64) std::array<float, width> scores;
+            alignas(64) std::array<uint16_t, width + 1> active;
+            for (uint32_t window = first; window < past; ++window) {
+                if ((window & 31U) == 0) {
+                    if (cancelled && cancelled->load(std::memory_order_relaxed))
+                        return false;
+                    work.CheckDeadline();
+                }
+                const uint64_t end = uint64_t(window + 1) << (bits + head_bits);
+                uint32_t used = 0;
+                for (auto& cursor : cursors.heads) {
+                    if (cursor.next == cursor.end || *cursor.next >= end) {
+                        continue;
+                    }
+                    if (used == 0) {
+                        scores.fill(0.0F);
+                    }
+                    while (cursor.next != cursor.end && *cursor.next < end) {
+                        const auto entry = *cursor.next++;
+                        const auto local = (entry >> head_bits) & mask;
+                        active[used] = static_cast<uint16_t>(local);
+                        used += std::bit_cast<uint32_t>(scores[local]) == 0;
+                        scores[local] += cursor.scale * (entry & head_mask);
+                    }
+                }
+                for (auto& run : cursors.runs) {
+                    const auto size = run.lengths[window];
+                    const auto* data = run.next;
+                    run.next += size;
+                    if (used == 0) {
+                        continue;
+                    }
+                    for (uint32_t j = 0; j < size; ++j) {
+                        const auto token = data[j];
+                        scores[token & mask] += run.bias + (token >> bits) * run.scale;
+                    }
+                }
+                for (uint32_t j = 0; j < used; ++j) {
+                    const auto local = active[j];
+                    const auto score = scores[local];
+                    if (score < floor) {
+                        continue;
+                    }
+                    if (!emit(Hit{score, (window << bits) + local}))
+                        return false;
+                }
+            }
+            return true;
+        };
+        scan_ordered(
+            work.execution, work.cursors, windows_, bits + head_bits, cutoff, scan, consume);
         limit -= calls;
         if (late) {
             trim(hits, budget);
@@ -511,8 +503,8 @@ private:
 
     void
     prepare(const SparseVector& query, Scratch& work) const {
-        work.heads.clear();
-        work.runs.clear();
+        work.cursors.heads.clear();
+        work.cursors.runs.clear();
         work.hits.clear();
         // One lookup table per block. Tail tags and code widths are block-local.
         work.lookup.clear();
@@ -533,16 +525,16 @@ private:
             if (gain == 0) {
                 continue;
             }
-            work.heads.push_back(
+            work.cursors.heads.push_back(
                 {heads_.data() + it->start, heads_.data() + (it + 1)->start, gain});
             if (it->index == NONE) {
                 continue;
             }
             const auto& seg = segments_[it->index];
-            work.runs.push_back({middle_.data() + seg.start,
-                                 lengths_.data() + uint64_t(it->index) * windows_,
-                                 seg.scale * w,
-                                 seg.bias * w});
+            work.cursors.runs.push_back({middle_.data() + seg.start,
+                                         lengths_.data() + uint64_t(it->index) * windows_,
+                                         seg.scale * w,
+                                         seg.bias * w});
             if (seg.tag != NONE) {
                 if (work.lookup.empty()) {
                     work.lookup.resize(1U << 16);

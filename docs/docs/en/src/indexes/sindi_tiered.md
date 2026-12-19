@@ -66,3 +66,11 @@ Adaptive indexes and indexes with reranking enabled support serialization. For l
 `query_prune_ratio` is in [0, 1) and defaults to zero. A positive ratio keeps the highest-weight `floor((1 - query_prune_ratio) * query_length)` entries, with a minimum of one for a nonempty query. Pruning affects the in-memory candidate search and tier scoring only. Reranking always uses the original query. An optional `timeout_ms` bounds the search. A timeout fails the request.
 
 In manual mode `min_weight` applies to all postings and `tail_threshold` to postings outside the head. Set `0 <= min_weight <= tail_threshold < 16` and `0 < head_size < middle_end`. Blocks hold at most 2^25 documents each. Reranking takes place after merging the block results.
+
+### Window parallelism
+
+Set `window_parallelism` in the `sindi_tiered` search object to an integer from 1 to 16, including the caller. The default is 1. Create the index through an Engine with a shared SearchResource to allow helpers. Small blocks, calls from the same worker pool and requests without available helpers use the serial scan. No index rebuild is needed.
+
+Helpers score disjoint head and middle windows. The caller applies the filter and updates the original shortlist in window order, preserving the callback budget, tie order and tail scoring. The setting does not multiply `n_candidate`. Reranking follows the existing per-index settings.
+
+With an explicit width or `profile_cpu: true`, result statistics report `sindi_tiered_requested_slots`, peak `sindi_tiered_granted_slots`, `sindi_tiered_parallel_batches` and `sindi_tiered_filter_calls`. CPU profiling is off by default. When supported it reports `sindi_tiered_caller_cpu_us` and the sum of helper CPU time in `sindi_tiered_worker_cpu_us`.

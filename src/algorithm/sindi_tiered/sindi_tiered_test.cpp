@@ -10,9 +10,12 @@
 #include <nlohmann/json.hpp>
 #include <numeric>
 #include <sstream>
+#include <thread>
 
 #include "tiered_rerank.h"
 #include "unittest.h"
+#include "vsag/engine.h"
+#include "vsag/search_resource.h"
 #include "vsag/vsag.h"
 
 namespace vsag {
@@ -886,6 +889,129 @@ TEST_CASE("Tiered query pruning limits coarse scoring and preserves the full rer
     REQUIRE(
         index->KnnSearch(dataset(&empty), 1, R"({"query_prune_ratio":0.5})").value()->GetDim() ==
         0);
+}
+
+TEST_CASE("Tiered keeps one ordered callback stream across worker slices", "[ut][SindiTiered]") {
+    struct Trace final : Filter {
+        bool
+        CheckValid(int64_t id) const override {
+            if (std::this_thread::get_id() != owner) {
+                throw std::logic_error("worker called the user filter");
+            }
+            seen.push_back(id);
+            return id % 3 != 0;
+        }
+        std::thread::id owner = std::this_thread::get_id();
+        mutable std::vector<int64_t> seen;
+    };
+    Resource common(Engine::CreateDefaultAllocator(), nullptr);
+    SearchResourceOptions options;
+    options.max_background_workers = 3;
+    SearchExecutionOptions execution;
+    execution.helper_policy = SearchHelperPolicy::ELASTIC;
+    SearchResource resources(common, options, execution);
+    Engine engine(&resources);
+    auto params = Json::parse(PARAMS);
+    params["index_param"] = {{"window_size", 4096}, {"head_size", 90000}, {"middle_end", 150000}};
+    auto index = engine.CreateIndex("sindi_tiered", params.dump()).value();
+    constexpr uint32_t rows = 160 * 4096 + 1;
+    std::vector<SparseVector> docs(rows);
+    std::vector<int64_t> ids(rows);
+    std::iota(ids.begin(), ids.end(), int64_t{1} << 34);
+    uint32_t terms[8][2];
+    float weight[] = {1, 0.5F};
+    for (uint32_t i = 0; i < 8; ++i) {
+        terms[i][0] = i;
+        terms[i][1] = 9;
+    }
+    for (uint32_t i = 0; i < rows; ++i) {
+        docs[i] = {2, terms[i % 8], weight};
+    }
+    REQUIRE(index->Build(dataset(docs.data(), rows, ids.data())).has_value());
+    uint32_t ids_q[] = {0, 1, 2, 3, 4, 5, 6, 7, 9};
+    float weights[] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
+    // The first eight terms give every row the same score. This fills a
+    // helper's staging buffer and requires resuming the unscored suffix.
+    for (auto len : {8U, 9U}) {
+        SparseVector v{len, ids_q, weights};
+        const auto query = dataset(&v);
+        for (auto budget : {0U, 5U, 300007U}) {
+            Json arguments = {{"n_candidate", 100}, {"filter_callback_limit", budget}};
+            auto reference = std::make_shared<Trace>();
+            auto expected = index->KnnSearch(query, 20, arguments.dump(), reference).value();
+            if (len == 8) {
+                REQUIRE(reference->seen.size() == (budget == 0 ? rows : budget));
+            }
+            for (uint32_t p : {2U, 4U, 16U}) {
+                arguments["window_parallelism"] = p;
+                arguments["profile_cpu"] = true;
+                auto actual = std::make_shared<Trace>();
+                auto result = index->KnnSearch(query, 20, arguments.dump(), actual).value();
+                REQUIRE(actual->seen == reference->seen);
+                REQUIRE(result->GetDim() == expected->GetDim());
+                for (int64_t i = 0; i < expected->GetDim(); ++i) {
+                    REQUIRE(result->GetIds()[i] == expected->GetIds()[i]);
+                    REQUIRE(result->GetDistances()[i] == expected->GetDistances()[i]);
+                }
+                const auto stats = Json::parse(result->GetStatistics());
+                REQUIRE(stats["sindi_tiered_requested_slots"] == p);
+                REQUIRE(stats["sindi_tiered_filter_calls"] == actual->seen.size());
+                REQUIRE(stats["sindi_tiered_granted_slots"].get<uint32_t>() <= p);
+                if (budget == 5) {
+                    REQUIRE(stats["sindi_tiered_parallel_batches"] == 0);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Tiered validates width and uses serial execution without helpers", "[ut][SindiTiered]") {
+    auto index = Factory::CreateIndex("sindi_tiered", PARAMS).value();
+    uint32_t id = 1;
+    int64_t label = 71;
+    float w = 1;
+    SparseVector row{1, &id, &w};
+    REQUIRE(index->Build(dataset(&row, 1, &label)).has_value());
+    auto q = dataset(&row);
+    for (const auto& value : {"0", "17", "-2", "true", "1.5", "\"2\""}) {
+        auto search = std::string("{\"window_parallelism\":") + value + "}";
+        REQUIRE_FALSE(index->KnnSearch(q, 1, search).has_value());
+    }
+    const auto result =
+        index->KnnSearch(q, 1, R"({"sindi_tiered":{"window_parallelism":4}})").value();
+    REQUIRE(result->GetIds()[0] == label);
+    REQUIRE(result->GetStatistics({"sindi_tiered_granted_slots"})[0] == "1");
+    REQUIRE_FALSE(index->KnnSearch(q, 1, R"({"window_parallelism":4,"timeout_ms":0})").has_value());
+}
+
+TEST_CASE("Tiered joins helpers and returns permits on errors", "[ut][SindiTiered]") {
+    SearchExecutionContext context(3, SearchExecutionRelease::TASK);
+    if (context.limit == 0) {
+        return;
+    }
+    tiered::WindowExecution execution;
+    execution.resources = &context;
+    execution.requested = 4;
+    tiered::WindowCursors cursor;
+    auto emit = [](tiered::Hit) { return true; };
+    for (bool worker : {true, false}) {
+        auto fail = [&](tiered::WindowCursors&,
+                        uint32_t start,
+                        uint32_t,
+                        float,
+                        auto&,
+                        const std::atomic<bool>* cancel) {
+            if (start && worker == (cancel != nullptr)) {
+                throw std::runtime_error("injected scan failure");
+            }
+            return true;
+        };
+        REQUIRE_THROWS_AS(tiered::scan_ordered(execution, cursor, 256, 20, 0, fail, emit),
+                          std::runtime_error);
+        REQUIRE(execution.granted > 1);
+        REQUIRE(context.busy == 0);
+        REQUIRE(context.callers == 0);
+    }
 }
 
 }  // namespace

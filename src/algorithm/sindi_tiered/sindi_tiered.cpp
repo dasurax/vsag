@@ -16,12 +16,14 @@
 #include "algorithm/sindi/sindi_parameter.h"
 #include "common.h"
 #include "datacell/sparse_dmq_datacell.h"
+#include "impl/searcher/sindi_parallel_search.h"
 #include "index_feature_list.h"
 #include "inner_string_params.h"
 #include "storage/parallel_deserialize_utils.h"
 #include "tiered_snapshot.h"
 #include "utils/sparse_vector_transform.h"
 #include "utils/util_functions.h"
+#include "vsag/concurrent_filter.h"
 #include "vsag/filter.h"
 
 namespace vsag {
@@ -570,10 +572,20 @@ SindiTiered::KnnSearch(const DatasetPtr& query,
     check_keys(search,
                {SPARSE_N_CANDIDATE,
                 SPARSE_FILTER_CALLBACK_LIMIT,
+                "window_parallelism",
+                "profile_cpu",
                 "rerank_candidates",
                 SPARSE_QUERY_PRUNE_RATIO,
                 SEARCH_MAX_TIME_COST_MS});
     tiered::Scratch work;
+    auto& execution = work.execution;
+    execution.requested = read_count(search, "window_parallelism", 1);
+    require_argument(execution.requested >= 1 && execution.requested <= 16,
+                     "window_parallelism must be in [1,16]");
+    execution.resources = search_resources_.get();
+    execution.profile_cpu = read_flag(search, "profile_cpu");
+    SindiCpuTime caller;
+    SindiCpuTimer timer(execution.profile_cpu, caller);
     if (search.Contains(SEARCH_MAX_TIME_COST_MS)) {
         const auto value = search[SEARCH_MAX_TIME_COST_MS];
         require_argument(value.IsNumber(), "timeout_ms must be numeric");
@@ -610,13 +622,23 @@ SindiTiered::KnnSearch(const DatasetPtr& query,
     const auto count = static_cast<uint32_t>(std::min(k, GetNumElements()));
     const uint32_t depth =
         std::min(std::max(count, rerank), static_cast<uint32_t>(data_->labels.size()));
+    const auto initial_limit = limit;
+    std::unique_ptr<ConcurrentFilterLease> lease;
+    const Filter* evaluator = filter.get();
+    if (const auto* provider = dynamic_cast<const ConcurrentFilterProvider*>(evaluator)) {
+        lease = provider->TryLease(1);
+        require_argument(lease && lease->evaluators.size() == 1 && lease->evaluators[0],
+                         "sindi_tiered filter evaluator unavailable");
+        lease = ObserveSindiFilterLease(std::move(lease), search_resources_);
+        evaluator = lease->evaluators[0].get();
+    }
     std::vector<tiered::Hit> merged;
     for (const auto& b : data_->blocks) {
         if (limit == 0) {
             break;
         }
         auto allow = [&](uint32_t row) {
-            return !filter || filter->CheckValid(data_->labels[row + b.first]);
+            return !evaluator || evaluator->CheckValid(data_->labels[row + b.first]);
         };
         b.postings.Search(coarse, depth, candidates, limit, allow, work);
         if (data_->blocks.size() > 1) {
@@ -640,6 +662,18 @@ SindiTiered::KnnSearch(const DatasetPtr& query,
         const auto& hit = hits[i];
         ids[i] = data_->labels[hit.row];
         distances[i] = rerank != 0 ? -hit.score : 1.0F - hit.score;
+    }
+    if (search.Contains("window_parallelism") || execution.profile_cpu) {
+        timer.Stop();
+        nlohmann::json stats = {{"sindi_tiered_requested_slots", execution.requested},
+                                {"sindi_tiered_granted_slots", execution.granted},
+                                {"sindi_tiered_parallel_batches", execution.batches},
+                                {"sindi_tiered_filter_calls", filter ? initial_limit - limit : 0}};
+        if (execution.profile_cpu && caller.available && execution.helpers.available) {
+            stats["sindi_tiered_caller_cpu_us"] = caller.nanoseconds / 1000;
+            stats["sindi_tiered_worker_cpu_us"] = execution.helpers.nanoseconds / 1000;
+        }
+        result->Statistics(stats.dump());
     }
     // DatasetImpl borrows its allocator. Keep the index-owned one alive
     // if the caller holds a result across an index reload.
