@@ -1,0 +1,28 @@
+src/algorithm/sindi_v2/sindi_candidate_refiner.cpp
+  s_09fab74b934fc5::t_e0ed30355bb657 156-158,161-163,205
+  s_09fab74b934fc5::t_704a5b5188de38 159-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b254f3271bd755f430b0e5a066616bbc88b5193c",
+  "prompts": {},
+  "sessions": {
+    "s_09fab74b934fc5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23752-30fe-7000-9311-9928d413bbd3",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6f8e9ec1578c15": 232,
+    "t_704a5b5188de38": 233,
+    "t_dac4ad3c40ab46": 232,
+    "t_e0ed30355bb657": 233,
+    "t_e66f190682b7fe": 232,
+    "t_fe9bd1a999b724": 233
+  }
+}

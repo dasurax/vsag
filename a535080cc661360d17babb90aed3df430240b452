@@ -1,0 +1,31 @@
+docs/docs/en/src/advanced/extensibility.md
+  s_189262bd831f06::t_84055f14003f42 117
+docs/docs/en/src/api/resource.md
+  s_189262bd831f06::t_ee68e8279bb748 117
+docs/docs/zh/src/advanced/extensibility.md
+  s_189262bd831f06::t_0c88d5a976950b 112
+docs/docs/zh/src/api/resource.md
+  s_189262bd831f06::t_57f7f9b2fe20b6 116
+src/io/policy/direct_single_read.h
+  s_189262bd831f06::t_9f430811752f4c 37-40,78-82,191-192,218-219,238
+src/io/policy/libaio_batch_read.cpp
+  s_189262bd831f06::t_58ab76dedb734f 124-127,138-139
+src/io/policy/uring_batch_read.cpp
+  s_189262bd831f06::t_63368a9caffda6 219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a535080cc661360d17babb90aed3df430240b452",
+  "prompts": {},
+  "sessions": {
+    "s_189262bd831f06": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a0a-bf16-7622-b8f8-30f73c287012",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}

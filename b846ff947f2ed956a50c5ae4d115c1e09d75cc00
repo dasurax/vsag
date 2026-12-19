@@ -1,0 +1,53 @@
+docs/docs/en/src/indexes/sindi_v2.md
+  s_e37b98713264ad::t_0087fcc7209874 92,143-144,164-203
+docs/docs/zh/src/indexes/sindi_v2.md
+  s_e37b98713264ad::t_c6c1e04af420f1 89,135-136,154-187
+src/algorithm/sindi_v2/CMakeLists.txt
+  s_e37b98713264ad::t_5b65b4d1274344 18
+src/algorithm/sindi_v2/sindi_candidate_refiner.cpp
+  s_e37b98713264ad::t_98b40e55efbd5c 1-557
+src/algorithm/sindi_v2/sindi_candidate_refiner.h
+  s_e37b98713264ad::t_6ee55def539b1b 1-118
+src/algorithm/sindi_v2/sindi_candidate_refiner_test.cpp
+  s_e37b98713264ad::t_36d136978c6cca 1-277
+src/algorithm/sindi_v2/sindi_rerank_prefetch.h
+  s_e37b98713264ad::t_b8871c3f1b4c8c 1-249
+src/algorithm/sindi_v2/sindi_rerank_prefetch_test.cpp
+  s_e37b98713264ad::t_0c6d06634cca2f 1-262
+src/algorithm/sindi_v2/sindi_v2.cpp
+  s_e37b98713264ad::t_3c9cbfeb1571c5 45,353,1036,1058,1084-1108,1189-1199,1266-1269,1273,1311-1320,1333-1390,1487-1498,1622,1837,1850,1887-1936,2134-2135,2315,2435-2436,2566
+src/algorithm/sindi_v2/sindi_v2.h
+  s_e37b98713264ad::t_ab27e1d51a8181 62-64,155-164,175
+src/algorithm/sindi_v2/sindi_v2_parallel_search.cpp
+  s_e37b98713264ad::t_aae1f008c71855 263-265,272-273,305-313,319-320
+src/algorithm/sindi_v2/sindi_v2_parallel_search.h
+  s_e37b98713264ad::t_12e674109bb384 20,86-94
+src/algorithm/sindi_v2/sindi_v2_parameter.cpp
+  s_e37b98713264ad::t_1a7f3280a1f5cf 240-242,311-313,455-464,478-483
+src/algorithm/sindi_v2/sindi_v2_parameter.h
+  s_e37b98713264ad::t_56ef2ab8446337 18,71-73,97-98
+src/algorithm/sindi_v2/sindi_v2_parameter_test.cpp
+  s_e37b98713264ad::t_8648b6c16e2e77 485-538
+src/algorithm/sindi_v2/sindi_v2_test.cpp
+  s_e37b98713264ad::t_3db6656dcdd0bf 22,28,57-60,2951-3381
+src/datacell/immutable_sindi_term_datacell.cpp
+  s_e37b98713264ad::t_f261c41f3f3867 188,315,337,353-364,731
+src/datacell/immutable_sindi_term_datacell.h
+  s_e37b98713264ad::t_1967454512826d 85-91,147-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b846ff947f2ed956a50c5ae4d115c1e09d75cc00",
+  "prompts": {},
+  "sessions": {
+    "s_e37b98713264ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b80-cb7b-74a2-9527-b1067ea39f9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}

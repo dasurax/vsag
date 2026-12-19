@@ -1,0 +1,24 @@
+src/dataset_impl_test.cpp
+  s_09fab74b934fc5::t_26bc58a7ff6626 26-38
+src/dataset_impl.h
+  s_09fab74b934fc5::t_26bc58a7ff6626 480-482,487,492,497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fae5fd28c67486871c559831f183551294ab38b6",
+  "prompts": {},
+  "sessions": {
+    "s_09fab74b934fc5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23752-30fe-7000-9311-9928d413bbd3",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_26bc58a7ff6626": 230
+  }
+}

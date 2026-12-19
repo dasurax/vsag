@@ -1,0 +1,39 @@
+docs/docs/en/src/advanced/extensibility.md
+  s_e8f3d12ed6abcf::t_8de3b6a7e22955 117,123-129
+docs/docs/en/src/api/resource.md
+  s_e8f3d12ed6abcf::t_f2364ab91b42c2 117
+docs/docs/zh/src/advanced/extensibility.md
+  s_e8f3d12ed6abcf::t_6e1a3c0194b804 112,118-122
+docs/docs/zh/src/api/resource.md
+  s_e8f3d12ed6abcf::t_7ce527adf0d62a 116
+src/io/async_io/async_io_contract_test.cpp
+  s_e8f3d12ed6abcf::t_500fa8214bfb29 17,53-99
+src/io/backend/posix_file.cpp
+  s_e8f3d12ed6abcf::t_d60c5876cf103e 21-22,58-73,129-135,142-159
+src/io/backend/posix_file.h
+  s_e8f3d12ed6abcf::t_95e5b9c18cdedb 17,63-70,89-91,95-97,105-106
+src/io/policy/direct_single_read.h
+  s_e8f3d12ed6abcf::t_ba483fa4e706cd 17,103-107,197,223,242
+src/io/policy/libaio_batch_read.cpp
+  s_e8f3d12ed6abcf::t_eea16cad8676b1 26,32-50,117,135-137,167
+src/io/policy/libaio_batch_read.h
+  s_e8f3d12ed6abcf::t_cdd40e614e308e 22-23,32-33,39-41
+src/io/policy/uring_batch_read.cpp
+  s_e8f3d12ed6abcf::t_b6d5070f83e523 219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "1507c262d743ee9bb9025404f6a5ae5ddd96ce95",
+  "prompts": {},
+  "sessions": {
+    "s_e8f3d12ed6abcf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27784-52d6-7f73-8dbc-8893a7a56818",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}

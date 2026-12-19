@@ -1,0 +1,52 @@
+docs/docs/en/src/indexes/pyramid.md
+  s_169e955688845e::t_0cd81f0dc3c100 306-308
+src/algorithm/pyramid/pyramid_zparameters.cpp
+  s_169e955688845e::t_274dd298c28a7f 591-595,598-600
+  s_169e955688845e::t_ba89a53b92967a 596-597
+src/algorithm/pyramid/pyramid.cpp
+  s_169e955688845e::t_274dd298c28a7f 173-174,1076,1226,1413,4113
+src/algorithm/pyramid/pyramid_zparameters_test.cpp
+  s_169e955688845e::t_b0ddadff53f1e3 746-747,759-760,773-790
+  s_09fab74b934fc5::t_cc5106221b8a04 791-792
+src/algorithm/pyramid/pyramid_test.cpp
+  s_169e955688845e::t_bb5802965f1ff5 2721,2724,2743,2752
+  s_169e955688845e::t_e698ec96b8f577 46,2678-2681,2719,2722-2723,2725-2729,2735-2736,2740-2741,2746,2753-2755
+docs/docs/zh/src/indexes/pyramid.md
+  s_169e955688845e::t_0cd81f0dc3c100 291-293
+src/algorithm/pyramid/pyramid_zparameters.h
+  s_169e955688845e::t_274dd298c28a7f 115-116
+src/impl/inner_search_param.h
+  s_169e955688845e::t_274dd298c28a7f 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5db1ddfcfb50070903b520953cb2f284d68921d2",
+  "prompts": {},
+  "sessions": {
+    "s_09fab74b934fc5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23752-30fe-7000-9311-9928d413bbd3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    },
+    "s_169e955688845e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23247-c5b4-7093-81cb-6f27d895984c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0cd81f0dc3c100": 97,
+    "t_274dd298c28a7f": 97,
+    "t_b0ddadff53f1e3": 97,
+    "t_ba89a53b92967a": 97,
+    "t_bb5802965f1ff5": 97,
+    "t_e698ec96b8f577": 97
+  }
+}
