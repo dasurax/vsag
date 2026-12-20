@@ -1,0 +1,60 @@
+docs/docs/en/src/indexes/sindi_tiered.md
+  s_e37b98713264ad::t_104bd92242eb63 36
+src/io/backend/posix_file.cpp
+  s_e37b98713264ad::t_8419027f202891 76-78,101-104,106-108,114-115,127-128,158-160
+  s_e37b98713264ad::t_27dfbf3c2ec5b0 35,37,129-130,156-157
+  s_e37b98713264ad::t_bb3b413d3c1576 34,36,38-39,75,131-132,135,141,153-155
+src/algorithm/sindi_tiered/sindi_tiered_test.cpp
+  s_e37b98713264ad::t_e95d7f3591ff1a 606-615,620,655,716-717
+  s_e37b98713264ad::t_6c73eba07e824f 594-605,616-619,621-623,628-631,764-766,769,772
+src/io/async_io/async_io.h
+  s_e37b98713264ad::t_435973a2742737 51-52,70
+  s_e37b98713264ad::t_27dfbf3c2ec5b0 48,56
+  s_e37b98713264ad::t_3326302efb5665 49-50
+.github/scripts/validate-doc-schemas.test.mjs
+  s_e37b98713264ad::t_104bd92242eb63 309,311,313,330-331
+docs/schemas/sindi_tiered.schema.json
+  s_e37b98713264ad::t_104bd92242eb63 18-27,89-93
+docs/docs/zh/src/indexes/sindi_tiered.md
+  s_e37b98713264ad::t_104bd92242eb63 36
+src/algorithm/sindi_tiered/tiered_rerank.h
+  s_e37b98713264ad::t_435973a2742737 217
+  s_e37b98713264ad::t_67c89b8a146d63 18,78-86,88-89,98-99,121,193,216
+  s_e37b98713264ad::t_bb3b413d3c1576 74-75,91,95-97,188-192
+  s_e37b98713264ad::t_5cfebbc4b29948 76-77
+src/algorithm/sindi_tiered/sindi_tiered.cpp
+  s_e37b98713264ad::t_2da16095fbcf11 37,59,65,155-158,463,716-722,725-727,729-734,765
+  s_e37b98713264ad::t_435973a2742737 57-58,160-163,723-724,728
+src/algorithm/sindi_tiered/sindi_tiered.h
+  s_e37b98713264ad::t_2da16095fbcf11 84-85,88
+  s_e37b98713264ad::t_435973a2742737 89
+src/io/backend/posix_file.h
+  s_e37b98713264ad::t_bb3b413d3c1576 25,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "f89bc393072f4cf02058f4f982bd68304ad3895f",
+  "prompts": {},
+  "sessions": {
+    "s_e37b98713264ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b80-cb7b-74a2-9527-b1067ea39f9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_104bd92242eb63": 169,
+    "t_27dfbf3c2ec5b0": 169,
+    "t_2da16095fbcf11": 169,
+    "t_435973a2742737": 169,
+    "t_67c89b8a146d63": 169,
+    "t_6c73eba07e824f": 169,
+    "t_8419027f202891": 169,
+    "t_bb3b413d3c1576": 169,
+    "t_e95d7f3591ff1a": 169
+  }
+}
