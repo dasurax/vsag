@@ -21,8 +21,10 @@
 #include <optional>
 
 #include "datacell/sindi_datacell_utils.h"
+#include "datacell/sindi_window_arena.h"
 #include "impl/reasoning/reasoning_context.h"
 #include "simd/fp16_simd.h"
+#include "sparse_query_profile.h"
 #include "vsag_exception.h"
 
 namespace vsag {
@@ -355,7 +357,18 @@ ImmutableSindiTermDataCell::QueryWindow(float* dists,
         query_context.scratch_ranges_available = true;
     }
     auto& mapped_terms = query_context.mapped_query_terms;
-    this->map_query_terms(window, computer, mapped_terms);
+    {
+        QueryProfileTimer timer(query_context.profile_window_detail ? &query_context.term_lookup_ns
+                                                                    : nullptr);
+        this->map_query_terms(window, computer, mapped_terms);
+    }
+    if (query_context.profile_window_detail) {
+        query_context.window_detail_available = true;
+        query_context.term_lookup_probes += computer->pruned_len_;
+        query_context.term_lookup_hits += mapped_terms.size();
+    }
+    QueryProfileTimer accumulate_timer(
+        query_context.profile_window_detail ? &query_context.posting_accumulate_ns : nullptr);
     for (uint32_t pos = 0; pos < mapped_terms.size(); ++pos) {
         const auto local_term = mapped_terms[pos].first;
         const auto query_term = mapped_terms[pos].second;
@@ -911,6 +924,10 @@ ImmutableSindiTermDataCell::DeserializeWindows(StreamReader& reader,
         this->DeserializeWindow(reader, loaded.back(), postings_sorted);
     }
     windows_.swap(loaded);
+    loaded.clear();
+    h1_arena_.reset();
+    h1_mode_ = 'A';
+    h1_bytes_ = 0;
 }
 
 void
@@ -970,10 +987,25 @@ ImmutableSindiTermDataCell::DeserializeTermLayout(StreamReader& reader,
         }
     }
 
+    const char mode = window_count == 0 ? 'A' : SindiWindowArena::Mode();
+    uint64_t bytes = 0;
+    std::unique_ptr<Allocator> arena;
+    if (mode != 'A') {
+        for (uint32_t i = 0; i < window_count; ++i) {
+            const auto terms = remap_term_ids_ ? window_term_counts[i] : term_dict.size();
+            if (remap_term_ids_) {
+                bytes = SindiWindowArena::AddArray(bytes, terms, sizeof(uint32_t));
+            }
+            bytes = SindiWindowArena::AddArray(bytes, terms + 1, sizeof(uint32_t));
+            bytes = SindiWindowArena::AddArray(bytes, window_posting_counts[i], sizeof(uint16_t));
+            bytes = SindiWindowArena::AddArray(bytes, window_posting_counts[i], value_code_size);
+        }
+        arena = std::make_unique<SindiWindowArena>(bytes);
+    }
     Vector<ImmutableSINDIWindow> loaded(allocator_);
     loaded.reserve(window_count);
     for (uint32_t window_id = 0; window_id < window_count; ++window_id) {
-        loaded.emplace_back(allocator_);
+        loaded.emplace_back(arena ? arena.get() : allocator_);
         auto& window = loaded.back();
         const auto term_count = remap_term_ids_ ? window_term_counts[window_id] : term_dict.size();
         CHECK_ARGUMENT(term_count < std::numeric_limits<uint64_t>::max(),
@@ -1138,8 +1170,14 @@ ImmutableSindiTermDataCell::DeserializeTermLayout(StreamReader& reader,
                 sorted_data);
         }
     }
-    windows_.swap(loaded);
     reader.Seek(payload_start + term_payload_size);
+    if (mode == 'C') {
+        static_cast<SindiWindowArena*>(arena.get())->BindAllowed();
+    }
+    windows_.swap(loaded);
+    h1_arena_.swap(arena);
+    h1_mode_ = mode;
+    h1_bytes_ = bytes;
 }
 
 }  // namespace vsag

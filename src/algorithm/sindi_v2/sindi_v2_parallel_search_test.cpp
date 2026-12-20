@@ -445,6 +445,26 @@ TEST_CASE("SINDIV2 partitions preserve scores when every local candidate fits",
             REQUIRE(common.search_resources_->callers == 0);
         }
     }
+    SECTION("window phase profiling preserves results and counts query-term probes") {
+        const bool absent_term = GENERATE(false, true);
+        if (absent_term) {
+            query_terms[1] = 7;
+        }
+        const auto result = index.KnnSearch(query, 5, request(4, 0), nullptr);
+        SameResults(result, index.KnnSearch(query, 5, request(1, 0), nullptr));
+        const auto stats = result->GetStatistics({"sindi_v2_window_term_lookup_sum_us",
+                                                  "sindi_v2_window_posting_accumulate_sum_us",
+                                                  "sindi_v2_window_term_lookup_probes",
+                                                  "sindi_v2_window_term_lookup_hits",
+                                                  "sindi_v2_compute_sum_us"});
+        // Global remapping removes unknown terms before the window search begins.
+        const auto expected_probes = absent_term && parameters->remap_term_ids ? 8 : 16;
+        REQUIRE(std::stoull(stats[2]) == expected_probes);
+        REQUIRE(std::stoull(stats[3]) == (absent_term ? 8 : 16));
+        REQUIRE(std::stod(stats[0]) >= 0);
+        REQUIRE(std::stod(stats[1]) >= 0);
+        REQUIRE(std::stod(stats[0]) + std::stod(stats[1]) <= std::stod(stats[4]));
+    }
     SECTION("basic execution counters remain available without timed profiling") {
         auto options = JsonType::Parse(request(4, 0));
         options["sindi_v2"]["profile_search"].SetBool(false);
@@ -456,6 +476,8 @@ TEST_CASE("SINDIV2 partitions preserve scores when every local candidate fits",
         REQUIRE(stats[0] == "false");
         REQUIRE(stats[1] == "8");
         REQUIRE(stats[2] == "8");
+        const auto detail = result->GetStatistics({"sindi_v2_window_term_lookup_probes"});
+        REQUIRE(detail[0].empty());
         REQUIRE(common.search_resources_->busy == 0);
     }
     SECTION("ordinary filters cannot silently stand in for independent evaluators") {
@@ -1252,4 +1274,35 @@ TEST_CASE("SINDIV2 scratch clearing performance screening", "[.][SINDIV2ScratchB
             median(enabled),
             median(clearing));
     }
+}
+
+TEST_CASE("SINDIV2 Add history clips writer phases to the read wait",
+          "[ut][SINDIV2Parallel][SindiLock]") {
+    SindiV2AddHistory history;
+    auto at = [](int n) { return SindiV2AddHistory::Time{} + std::chrono::nanoseconds(n); };
+    auto empty = history.Measure(at(1), at(3), at(7));
+    REQUIRE(empty.recorded);
+    REQUIRE(empty.before_ns == 2);
+    REQUIRE(empty.wait_ns == 4);
+    REQUIRE(empty.count == 0);
+    history.Record({at(4), at(6), at(10), at(15), at(16)});
+    history.Record({at(17), at(19), at(22), at(25), at(26)});
+    auto hit = history.Measure(at(1), at(8), at(27));
+    REQUIRE(hit.count == 2);
+    REQUIRE(hit.add_ns == 17);
+    REQUIRE(hit.sort_ns == 5);
+    REQUIRE(hit.memory_ns == 8);
+    REQUIRE(hit.max_hold_ns == 12);
+    REQUIRE_FALSE(hit.truncated);
+    REQUIRE(history.Measure(at(20), at(26), at(30)).count == 0);
+    for (int i = 30; i < 190; i += 10) {
+        history.Record({at(i), at(i + 1), {}, {}, at(i + 5)});
+    }
+    auto clipped = history.Measure(at(1), at(25), at(190));
+    REQUIRE(clipped.truncated);
+    REQUIRE(clipped.count == 16);
+    REQUIRE(clipped.add_ns == 80);
+    REQUIRE(clipped.sort_ns == 64);
+    REQUIRE(clipped.memory_ns == 0);
+    REQUIRE_FALSE(history.Measure(at(1), at(26), at(190)).truncated);
 }
