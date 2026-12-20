@@ -1,0 +1,25 @@
+docs/schemas/README.md
+  s_e37b98713264ad::t_1f3abbd2253387 36
+.github/scripts/validate-doc-schemas.test.mjs
+  s_e37b98713264ad::t_f36b41c58fea1f 337-341
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "dda5b22642fb8b8cbb02ff03e46fa5ef85ad09de",
+  "prompts": {},
+  "sessions": {
+    "s_e37b98713264ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b80-cb7b-74a2-9527-b1067ea39f9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1f3abbd2253387": 163,
+    "t_f36b41c58fea1f": 163
+  }
+}
