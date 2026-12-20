@@ -1,0 +1,80 @@
+.github/scripts/validate-doc-schemas.mjs
+  s_e37b98713264ad::t_fbd45864ef7930 20-111
+  s_e37b98713264ad::t_8547133d020c82 17-19
+  s_e37b98713264ad::t_62193bfa8b8b65 112-114
+docs/schemas/README.md
+  s_e37b98713264ad::t_fbd45864ef7930 22
+  s_e37b98713264ad::t_4c8edcc18158a8 19-21
+  s_e37b98713264ad::t_7a111e31c82498 23-25
+docs/schemas/index-search.schema.json
+  s_e37b98713264ad::t_fbd45864ef7930 11,14,17,20-62
+  s_e37b98713264ad::t_c698823452eb09 8-10
+  s_e37b98713264ad::t_0481399014000c 12-13
+  s_e37b98713264ad::t_eba70d9f3297d0 15-16
+  s_e37b98713264ad::t_743a0cb71895fb 18-19
+  s_e37b98713264ad::t_7639035f51cd28 63-65
+docs/schemas/sindi_tiered.schema.json
+  s_e37b98713264ad::t_5209b69ba035f9 1-171
+.github/scripts/validate-doc-schemas.test.mjs
+  s_e37b98713264ad::t_546304bb3c9f74 45-46,101-102,105,120,142,161,179,197,201,215,230,256,280,294,300-301,303-339,341,367,377,406,409,481-482,485,555,592-593,620,665,669-670
+  s_e37b98713264ad::t_f002318d46e595 42-44
+  s_e37b98713264ad::t_805f8b75ad597a 47-49,98-100
+  s_e37b98713264ad::t_9578d267c11193 103-104
+  s_e37b98713264ad::t_9625925abb7630 106-108,117-119
+  s_e37b98713264ad::t_67f12c9d70e14d 121-123,139-141
+  s_e37b98713264ad::t_72b9eced15d425 143-145,158-160
+  s_e37b98713264ad::t_fce80e118f354f 162-164,176-178
+  s_e37b98713264ad::t_e4371a667b915e 180-182,194-196
+  s_e37b98713264ad::t_7e6193b5037943 198-200
+  s_e37b98713264ad::t_62288f7a0a9ded 202-204,212-214
+  s_e37b98713264ad::t_efa06fe2d87e5d 216-218,227-229
+  s_e37b98713264ad::t_9d66bc531b778b 231-233,253-255
+  s_e37b98713264ad::t_9ad114d05a4d61 257-259,277-279
+  s_e37b98713264ad::t_e5d6f75653f72a 281-283,291-293
+  s_e37b98713264ad::t_f4c066461dce5d 295-299
+  s_e37b98713264ad::t_2d84469c2a216a 302
+  s_e37b98713264ad::t_acc041d36f9037 340
+  s_e37b98713264ad::t_add19dfb9b8ec6 342-344,364-366
+  s_e37b98713264ad::t_074c94e555ae60 368-370,374-376
+  s_e37b98713264ad::t_34c204a8221737 378-380,403-405
+  s_e37b98713264ad::t_9ee8dd6162a180 407-408
+  s_e37b98713264ad::t_d2e218bee059d5 410-412,478-480
+  s_e37b98713264ad::t_9db598c0ac1dc4 483-484
+  s_e37b98713264ad::t_7b3d8636c3c28b 486-488,552-554
+  s_e37b98713264ad::t_d4fed8d1870b23 556-558,589-591
+  s_e37b98713264ad::t_56f91093c165e0 594-596,617-619
+  s_e37b98713264ad::t_41f17983aac51c 621-623,662-664
+  s_e37b98713264ad::t_782ae260815304 666-668
+docs/schemas/index-build.schema.json
+  s_e37b98713264ad::t_fbd45864ef7930 77-95
+  s_e37b98713264ad::t_6aaf9cc7ff4eba 74-76
+  s_e37b98713264ad::t_5ad8c5ff2b2e35 96-98
+docs/landing/llms.txt
+  s_e37b98713264ad::t_4b7197f7ccbce9 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "ef689b025912f14bfddc20d0f1dcd1b637221249",
+  "prompts": {},
+  "humans": {
+    "h_59271508b3226c": {
+      "author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "sessions": {
+    "s_e37b98713264ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b80-cb7b-74a2-9527-b1067ea39f9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_5209b69ba035f9": 163,
+    "t_546304bb3c9f74": 163,
+    "t_fbd45864ef7930": 163
+  }
+}
