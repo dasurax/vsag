@@ -1,0 +1,242 @@
+.github/actions/asan-build-and-test-test-asan-aarch64/action.yml
+  h_59271508b3226c 36
+.github/actions/check-docs/action.yml
+  h_59271508b3226c 6,9-17
+.github/actions/python-wheel-test/action.yml
+  h_59271508b3226c 40
+.github/scripts/check-doc-snippets.mjs
+  h_59271508b3226c 1-566
+.github/scripts/check-doc-snippets.test.mjs
+  h_59271508b3226c 1-317
+.github/scripts/check-docs.mjs
+  h_59271508b3226c 5-9,805,811,813-816,822,826,835,846,872-873,1060-1068,1074-1079,1094-1103,1113,1119
+.github/scripts/check-docs.test.mjs
+  h_59271508b3226c 7,13,46-48,254-255,257-261,273,285,289,294,297,300-301,305-306,309-326,367-383,414,450-495
+.github/scripts/check-param-truth.mjs
+  h_59271508b3226c 1-987
+.github/scripts/check-param-truth.test.mjs
+  h_59271508b3226c 1-415
+.github/scripts/generate-llms-txt.mjs
+  h_59271508b3226c 1-770
+.github/scripts/generate-llms-txt.test.mjs
+  h_59271508b3226c 1-621
+.github/scripts/validate-doc-schemas.mjs
+  h_59271508b3226c 1-1358
+.github/scripts/validate-doc-schemas.test.mjs
+  h_59271508b3226c 1-633
+.github/workflows/maintenance.yml
+  h_59271508b3226c 71-75
+.github/workflows/pr-ci-team.yml
+  h_59271508b3226c 903
+README.md
+  h_59271508b3226c 3,5-8,12,14-16,44,46-48,52-82,97-111,114,279,281-282,285
+docs/README.md
+  h_59271508b3226c 3,5,11-44,50-60,65,67-83,85,87-94,98,102,105
+docs/agents/ci-routing.md
+  h_59271508b3226c 47-48,52-57,491-493
+docs/agents/daily-regression.md
+  h_59271508b3226c 152-156
+docs/agents/docs-style-guide.md
+  h_59271508b3226c 6,48,68
+docs/blog/en/theme/head.hbs
+  h_59271508b3226c 14,17-18,22,37,39-40,44-45,49-72,104-108,110-204,206-284,320-340,345,347
+docs/blog/zh/theme/head.hbs
+  h_59271508b3226c 14,17-18,22,37,39-40,44-45,49-72,104-108,110-204,206-284,320-340,345,347
+docs/docs/en/book.toml
+  h_59271508b3226c 42-43
+docs/docs/en/src/SUMMARY.md
+  h_59271508b3226c 85
+docs/docs/en/src/advanced/extra_info.md
+  h_59271508b3226c 1-7,10,12-19,21,23-31,33-34,36,38-42,44,46,53,62,69,81,83,86-102,104-108,110-116,118-121,123-149,151-175,177-185,187-203,205-223,227,229,231-234,236-273,275-277
+docs/docs/en/src/development/building.md
+  h_59271508b3226c 1-5,7,9,13-18,20,26-37,39,42-43,46-48,51,53-54,57,59,61,63,65-73,75,77,80-81,84,86,88,91-92,95,97,99,101-104,106,108,110,112,114,116,118-121,123,125,132-136,138,140,148,155,159,161,167,171,173,175,177,179,181-187,195-202,208-209,212,218,222,229-233,242,246,248-250,254
+docs/docs/en/src/development/code_structure.md
+  h_59271508b3226c 1-6,9,14-36,40-42,46-48
+docs/docs/en/src/development/coding_style.md
+  h_59271508b3226c 1-6,9,11-12,14,19-23,31-35,38,41,59,64,72,74,78,80-82,84,86-88,90,94,96,100-108,112,119,123,126,133,140,147,158-162
+docs/docs/en/src/development/contributing.md
+  h_59271508b3226c 1-6,9,11,13-15,17-25,27-31,35,38-50,58-59,503,506-508,511,522-526,530,538,544,551,555-558,562,571-572
+docs/docs/en/src/development/new_index_checklist.md
+  h_59271508b3226c 1-6,9,13-29,31-55,59-68,72-77
+docs/docs/en/src/development/offline_build.md
+  h_59271508b3226c 1-6,9,13,27,29-31,33,37-42,46-51,57-64,66-70,72,76-78,101,125,139,143-145,149
+docs/docs/en/src/development/testing.md
+  h_59271508b3226c 1-6,9,11-12,14,16,22-24,26,33,41-52,54,63,67,69-74,76-78,81-82,87-89,91-93,102,104,106,117,126,138-159
+docs/docs/en/src/indexes/sindi_v2.md
+  h_59271508b3226c 221
+docs/docs/en/src/misc/contributors.md
+  h_59271508b3226c 1-6
+docs/docs/en/src/resources/community.md
+  h_59271508b3226c 1-6,9,13-16,20-22,26-30,34,36,38-39
+docs/docs/en/src/resources/faq.md
+  h_59271508b3226c 1-6,9,13,15-20,22,24,28,30,32-35,37,39,41,43,45,47,49-51,57,59-62,64,66,70-72,81-82,84,88,90-94,96,98,102,104-109,111,113,117,119-125,127,129,131,133,135-139,141,143,145-146,148
+docs/docs/en/src/resources/filing_issues_with_agent.md
+  h_59271508b3226c 1-6,9,11,16-17,21,27,44,48,63,65,69,71-75,77,81-84
+docs/docs/en/src/resources/index_parameters.md
+  h_59271508b3226c 1-7,10,12-17,19,21,23-35,37,39,41,47,49-51,58-74,77-83,86-156,158-171,173-184,186-188,194-202,207-214,216-225,227,229,233-247,252-259,261-278,281-295,298-305,307-317,319,321,323,330-338,343-346,348,350,354-356,358-374,379-387,389,391,395-403,407-430
+docs/docs/en/src/resources/related_projects.md
+  h_59271508b3226c 1-6,9,13-14,16,18-19,23-25,27,29-32
+docs/docs/en/src/resources/release_notes.md
+  h_59271508b3226c 1-6,9-11,13,15-18,20-22,24,26-29,31,40-43,46-48,54-77
+docs/docs/en/src/resources/release_notes/v1.0.md
+  h_59271508b3226c 1-6,9-12,248-354,357,369-372
+docs/docs/en/src/resources/release_notes/v1.1.md
+  h_59271508b3226c 1-334
+docs/docs/en/src/resources/research_papers.md
+  h_59271508b3226c 1-6,9-31,35-58
+docs/docs/en/theme/head.hbs
+  h_59271508b3226c 14,17-18,22,37,39-40,44-45,49-72,104-108,110-204,206-284,320-340,345,347
+docs/docs/zh/book.toml
+  h_59271508b3226c 42-43
+docs/docs/zh/src/SUMMARY.md
+  h_59271508b3226c 85
+docs/docs/zh/src/advanced/extra_info.md
+  h_59271508b3226c 1-6,8,10,12-19,23-42,46,53,62,69,81,83,86-102,104-108,110-116,118-121,123-149,151-175,177-185,187-203,205-223,227,229,231-234,236-273,275-277
+docs/docs/zh/src/development/building.md
+  h_59271508b3226c 1-5,7,9,11,13-18,20,23,26,28-33,35,37,39,41-54,57,59,61,63,65-73,75,77,80-81,84,86,88,91-92,95,97,99,101-104,106,108,110,112,114,116,119-120,123,132-136,138,140,143-145,148,151,155,159,161,167,171,173,175-177,179,181-185,187,195-202,208-209,212,218,222,229-233,242,246,248-250,254
+docs/docs/zh/src/development/code_structure.md
+  h_59271508b3226c 1-6,9,13-48
+docs/docs/zh/src/development/coding_style.md
+  h_59271508b3226c 1-6,9,11-12,14,18-24,31,33-35,37,39,41,59,61,64,68-69,71-72,74,78,80-82,84,86-88,90,94,96,100-108,112,119,123,126,133,140,147,158-162
+docs/docs/zh/src/development/contributing.md
+  h_59271508b3226c 1-5,7,9,13-15,17,19,21-23,25,27-31,35,38-50,58-59,505,509,511-515,517,528-532,536,544,550,557,561-564,568,572,577-578
+docs/docs/zh/src/development/new_index_checklist.md
+  h_59271508b3226c 1-6,9,13-55,59-79
+docs/docs/zh/src/development/offline_build.md
+  h_59271508b3226c 1-6,9,13,27,29-31,33,37,39-42,46-51,59,61,66-70,72,76-78,101,125,139,143-145,149
+docs/docs/zh/src/development/testing.md
+  h_59271508b3226c 1-6,9,11-12,16,22-23,26,33,41,50,54,63-80,89-91,95,104,108,119,128,140,142-147,149,153,155-159,161
+docs/docs/zh/src/indexes/sindi_v2.md
+  h_59271508b3226c 221
+docs/docs/zh/src/misc/contributors.md
+  h_59271508b3226c 1-6
+docs/docs/zh/src/resources/community.md
+  h_59271508b3226c 1-6,9,13-16,20-22,26-30,34,36,38-39
+docs/docs/zh/src/resources/faq.md
+  h_59271508b3226c 1-6,9,13,15-20,22,24,28,30,32-35,37,39,41,43,45,47,49-51,55,57,59-62,64,66,70-72,81-82,84,88,90-94,96,100,102,104-109,111,113,117,119-125,127,129,133,135-139,141,143,145-146
+docs/docs/zh/src/resources/filing_issues_with_agent.md
+  h_59271508b3226c 1-6,9,11,16-17,21,27,35,44,48,63,65-66,69,71-75,77,79,81-84
+docs/docs/zh/src/resources/index_parameters.md
+  h_59271508b3226c 1-7,10,12-17,19,21,23-35,37,39,41,47,49-51,58-74,77-83,86-156,158-171,173-184,186-188,194-202,207-214,216-225,227,229,233-247,252-259,261-278,281-295,298-305,307-317,319,321,323,330-338,343-346,348,350,354-356,358-374,379-387,389,391,395-403,407-430
+docs/docs/zh/src/resources/related_projects.md
+  h_59271508b3226c 1-6,9,13-14,16,18-19,23-25,27,29-32
+docs/docs/zh/src/resources/release_notes.md
+  h_59271508b3226c 1-6,9-10,14-17,19-20,24-26,37-39,42-43,49-54,56-57,61-64
+docs/docs/zh/src/resources/release_notes/v1.0.md
+  h_59271508b3226c 1-6,9-10,217-287,290,302-304
+docs/docs/zh/src/resources/release_notes/v1.1.md
+  h_59271508b3226c 1-219
+docs/docs/zh/src/resources/research_papers.md
+  h_59271508b3226c 1-6,9-19,21,23,25-27,29,31,35-48,50,52-54,56,58
+docs/docs/zh/theme/head.hbs
+  h_59271508b3226c 14,17-18,22,37,39-40,44-45,49-72,104-108,110-204,206-284,320-340,345,347
+docs/landing/index.html
+  h_59271508b3226c 23,28,89,95-104,123,125,150,152-156,172,174-177,193,195-198,214,216-219,235,237-239,255,257-259,329-331,333,357-358,364,370-371,376-382,385,390-417,445-448,453,455-459,511-514,522
+docs/landing/llms-core.txt
+  h_59271508b3226c 1-9531
+docs/landing/llms.txt
+  h_59271508b3226c 1-95
+docs/schemas/README.md
+  h_59271508b3226c 1-65
+docs/schemas/brute_force.schema.json
+  h_59271508b3226c 1-247
+docs/schemas/common.schema.json
+  h_59271508b3226c 1-228
+docs/schemas/hgraph.schema.json
+  h_59271508b3226c 1-1091
+docs/schemas/index-build.schema.json
+  h_59271508b3226c 1-98
+docs/schemas/index-search.schema.json
+  h_59271508b3226c 1-64
+docs/schemas/ivf.schema.json
+  h_59271508b3226c 1-488
+docs/schemas/lazy_hgraph.schema.json
+  h_59271508b3226c 1-81
+docs/schemas/pyramid.schema.json
+  h_59271508b3226c 1-742
+docs/schemas/simq.schema.json
+  h_59271508b3226c 1-287
+docs/schemas/sindi.schema.json
+  h_59271508b3226c 1-293
+docs/schemas/sindi_v2.schema.json
+  h_59271508b3226c 1-312
+docs/schemas/warp.schema.json
+  h_59271508b3226c 1-92
+lite/README.md
+  h_59271508b3226c 32
+python/pyvsag/__init__.py
+  h_59271508b3226c 16-17,45-66
+python/pyvsag/_hdf5.py
+  h_59271508b3226c 1-18
+python/pyvsag/analyze/_cli.py
+  h_59271508b3226c 35,38,46,166-174,383,402,414,473-478,508-512,539-550,557,572-573,608,629-646,659,709-711,761-771,781,1086-1477,1480,1484-1485,1604,1646-1653,1660
+python/pyvsag/analyze/i18n.py
+  h_59271508b3226c 85
+python/pyvsag/analyze/render.py
+  h_59271508b3226c 274-275
+python/pyvsag/cli.py
+  h_59271508b3226c 26,40-76,100-101
+python/pyvsag/eval/dataset.py
+  h_59271508b3226c 19
+python/setup.cfg
+  h_59271508b3226c 27-29,46-47
+python/setup.py
+  h_59271508b3226c 118-132
+scripts/ci/platform_smoke.json
+  h_59271508b3226c 18-30
+scripts/ci/platform_smoke.py
+  h_59271508b3226c 3,42,46-49,62-63,68-69,78-84
+scripts/testing/team_test_initial_durations.json
+  h_59271508b3226c 1-106
+scripts/testing/team_test_shards.py
+  h_59271508b3226c 15,34-35,186-190,192-193,271-276,280,493-494,497,502,504,560,992,1161
+skills/vsag-usage/SKILL.md
+  h_59271508b3226c 1-193
+skills/vsag-usage/references/json-recipes.md
+  h_59271508b3226c 1-423
+src/algorithm/sindi_v2/sindi_v2_parallel_search_test.cpp
+  h_59271508b3226c 189-191,197-212,226,637-648
+src/datacell/graph_interface_test.cpp
+  h_59271508b3226c 52-60
+src/impl/pipnn/pipnn_graph_builder_test.cpp
+  h_59271508b3226c 647-648
+src/quantization/product_quantization/product_quantizer_test.cpp
+  h_59271508b3226c 73
+src/quantization/quantizer_adapter_test.cpp
+  h_59271508b3226c 301-302
+tests/components/pipnn/test_pipnn_build_cache.cpp
+  h_59271508b3226c 33
+tests/index/hgraph/test_hgraph_build.cpp
+  h_59271508b3226c 308,311-320
+tests/index/pyramid/test_pyramid_build.cpp
+  h_59271508b3226c 90
+tests/index/pyramid/test_pyramid_cache_duplicates.cpp
+  h_59271508b3226c 49
+tests/python/test_analyze_cli.py
+  h_59271508b3226c 2001-2007,2162-2164,2209-2211,2250-2861
+tests/python/test_doc_quickstart_snippets.py
+  h_59271508b3226c 1-166
+tests/python/test_skill_packaging.py
+  h_59271508b3226c 1-314
+tests/scripts/ci_runner_route.test.cjs
+  h_59271508b3226c 272
+tests/scripts/test_main_ci.py
+  h_59271508b3226c 6,136-140
+tests/scripts/test_team_mixed.py
+  h_59271508b3226c 233-234,324,327
+tests/scripts/test_team_test_shards.py
+  h_59271508b3226c 228,230,258-268,340,343,345-352
+tests/scripts/test_team_workflow.py
+  h_59271508b3226c 304,451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e6035ce5848b9c77d667e2528a09822fff2ba05e",
+  "prompts": {},
+  "humans": {
+    "h_59271508b3226c": {
+      "author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}
