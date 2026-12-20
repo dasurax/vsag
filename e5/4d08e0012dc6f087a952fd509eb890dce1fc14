@@ -1,0 +1,53 @@
+src/algorithm/sindi_tiered/tiered_snapshot.h
+  s_e37b98713264ad::t_e9ac4b15ff15e1 6-7,118-120,122-130
+.github/scripts/validate-doc-schemas.test.mjs
+  s_e37b98713264ad::t_624ccd5a9da174 340-342
+docs/schemas/sindi_tiered.schema.json
+  s_e37b98713264ad::t_cb4eaaace30ed4 165
+docs/docs/en/src/indexes/sindi_tiered.md
+  s_e37b98713264ad::t_061730b8ef6258 66-67
+docs/docs/zh/src/indexes/sindi_tiered.md
+  s_e37b98713264ad::t_72a3e919bda8e9 66-67
+src/algorithm/sindi_tiered/sindi_tiered.cpp
+  s_e37b98713264ad::t_f0f2a2a3ba40a3 23,544,569,571-574,584,645-646,652
+docs/schemas/README.md
+  s_e37b98713264ad::t_77f80d2aca7a66 36
+src/algorithm/sindi_tiered/tiered_postings.h
+  s_e37b98713264ad::t_f0f2a2a3ba40a3 142-152,453,489,544-545
+src/algorithm/sindi_tiered/sindi_tiered_test.cpp
+  s_e37b98713264ad::t_6a6dff3dc072dc 222
+  s_e37b98713264ad::t_8f52ac9d009ad3 528
+  s_e37b98713264ad::t_a91e3be00644fa 219,221,224-230,232-240,244,263-267,276-277,280,282-284,1042-1046
+  s_e37b98713264ad::t_e4f9a2d9af3d4e 1049-1050
+  s_e37b98713264ad::t_5732c39f2bc5db 13,268-275,278-279,281,285-290,522-527,1047-1048
+  s_e37b98713264ad::t_e26d325367ad13 15,210-218,220,223,231,241-243,245-262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e54d08e0012dc6f087a952fd509eb890dce1fc14",
+  "prompts": {},
+  "sessions": {
+    "s_e37b98713264ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b80-cb7b-74a2-9527-b1067ea39f9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_061730b8ef6258": 166,
+    "t_5732c39f2bc5db": 166,
+    "t_624ccd5a9da174": 166,
+    "t_6a6dff3dc072dc": 166,
+    "t_72a3e919bda8e9": 166,
+    "t_77f80d2aca7a66": 166,
+    "t_a91e3be00644fa": 166,
+    "t_cb4eaaace30ed4": 166,
+    "t_e26d325367ad13": 166,
+    "t_e9ac4b15ff15e1": 166,
+    "t_f0f2a2a3ba40a3": 166
+  }
+}
