@@ -1,0 +1,59 @@
+src/algorithm/pyramid/pyramid_test.cpp
+  s_169e955688845e::t_f2a76e7d20245f 2727
+  s_169e955688845e::t_450c4b187bf241 2678,2682,2697-2698,2737,2756
+src/algorithm/pyramid/pyramid_zparameters_test.cpp
+  s_169e955688845e::t_450c4b187bf241 746,759,775,783-790,796
+src/algorithm/pyramid/pyramid_zparameters.h
+  s_169e955688845e::t_59eb343237e88b 32,116
+src/simd/rabitq_simd_test.cpp
+  s_169e955688845e::t_f2a76e7d20245f 356-357,433-439
+  s_169e955688845e::t_450c4b187bf241 836-846,943-945
+src/algorithm/pyramid/pyramid_zparameters.cpp
+  s_169e955688845e::t_59eb343237e88b 591-600
+docs/docs/zh/src/indexes/pyramid.md
+  s_169e955688845e::t_f2a76e7d20245f 291
+  s_169e955688845e::t_17e3f47b1603be 292-294
+src/algorithm/pyramid/pyramid.cpp
+  s_169e955688845e::t_03c2fedec43e2a 1072,1112,1219,1281,1284-1286,1321-1363,1406,4023,4025
+src/simd/avx2.cpp
+  s_169e955688845e::t_f2a76e7d20245f 51-56,58,61-63,70-78,81-95,103-104,114,126-127,1225-1228,1246-1248,1614
+  s_169e955688845e::t_1e660a599d0380 97-102,105-107,112,115,121,1348-1351,1368-1370,1388-1389,1408
+  s_169e955688845e::t_7d718722580c13 79-80
+  s_169e955688845e::t_48500528a74a9a 59
+src/algorithm/pyramid/pyramid.h
+  s_169e955688845e::t_03c2fedec43e2a 472,475,653
+src/simd/rabitq_query_kernel.h
+  s_169e955688845e::t_f2a76e7d20245f 38-39
+  s_169e955688845e::t_59eb343237e88b 20-21,24,26-27,29-30,32-34,37,43-44
+docs/docs/en/src/indexes/pyramid.md
+  s_169e955688845e::t_f2a76e7d20245f 306
+  s_169e955688845e::t_17e3f47b1603be 307-309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6fe7bd89c486cd4dd526246a1c18b169af52bb0f",
+  "prompts": {},
+  "sessions": {
+    "s_169e955688845e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23247-c5b4-7093-81cb-6f27d895984c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_03c2fedec43e2a": 98,
+    "t_17e3f47b1603be": 99,
+    "t_1e660a599d0380": 98,
+    "t_3b26b7b93b9826": 99,
+    "t_450c4b187bf241": 99,
+    "t_48500528a74a9a": 100,
+    "t_59eb343237e88b": 98,
+    "t_7d718722580c13": 100,
+    "t_8f8820957d8032": 99,
+    "t_f2a76e7d20245f": 100
+  }
+}

@@ -1,0 +1,29 @@
+src/algorithm/pyramid/pyramid_zparameters_test.cpp
+  s_169e955688845e::t_4fc5e5965832c0 755-756,760,774,777-778,780-781,783-784,786-787,789-790,792-796
+docs/docs/zh/src/indexes/pyramid.md
+  s_169e955688845e::t_3bf98631c0b4f0 291-293
+src/algorithm/pyramid/pyramid_zparameters.cpp
+  s_169e955688845e::t_4fc5e5965832c0 38-41,595-600,603-604
+docs/docs/en/src/indexes/pyramid.md
+  s_169e955688845e::t_3bf98631c0b4f0 306-308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4cd229e33bea101b9f9dd050ea112c7ac341bc03",
+  "prompts": {},
+  "sessions": {
+    "s_169e955688845e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23247-c5b4-7093-81cb-6f27d895984c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3bf98631c0b4f0": 102,
+    "t_4fc5e5965832c0": 102
+  }
+}
