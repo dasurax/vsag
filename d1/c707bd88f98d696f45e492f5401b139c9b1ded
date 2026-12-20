@@ -1,0 +1,43 @@
+src/algorithm/sindi_v2/sindi_v2.cpp
+  s_0e586dadc3aba8::t_1cf9977a6a12ba 595,718,722,724,907,909,930-932,986,1213-1214,1216-1219,1460,1462,1478-1480,1659,1661,1667-1669
+src/algorithm/sindi_v2/sindi_v2.h
+  s_0e586dadc3aba8::t_51b46c935aca5b 285
+src/algorithm/sindi_v2/sindi_v2_lock_profile.h
+  s_0e586dadc3aba8::t_4a9e949e6a7b21 1-114
+src/algorithm/sindi_v2/sindi_v2_parallel_search.cpp
+  s_0e586dadc3aba8::t_90606123462202 163-167,280-293,310-315
+src/algorithm/sindi_v2/sindi_v2_parallel_search.h
+  s_0e586dadc3aba8::t_6565bcf538190f 14,35-42
+src/algorithm/sindi_v2/sindi_v2_parallel_search_test.cpp
+  s_0e586dadc3aba8::t_e15067d3de2caf 448-467,479-480,1278-1308
+src/datacell/immutable_sindi_term_datacell.cpp
+  s_0e586dadc3aba8::t_5465bf7496ee6d 24,27,360-371,927-930,990-1004,1008,1174-1180
+src/datacell/immutable_sindi_term_datacell.h
+  s_0e586dadc3aba8::t_9965384e11edda 48-57,193-196
+src/datacell/immutable_sindi_term_datacell_test.cpp
+  s_0e586dadc3aba8::t_1f7017a20fa59e 24,178-191,245-250
+src/datacell/sindi_search_term_datacell.h
+  s_0e586dadc3aba8::t_0d6c6802c9edbc 172-179
+src/datacell/sindi_window_arena.h
+  s_0e586dadc3aba8::t_f54cb7d12121ce 1-148
+src/impl/searcher/sindi_parallel_search.cpp
+  s_0e586dadc3aba8::t_43a9fae3aa0a67 396,480-481,786-798
+src/impl/searcher/sindi_parallel_search.h
+  s_0e586dadc3aba8::t_10673b3e006333 70-74,135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "d1c707bd88f98d696f45e492f5401b139c9b1ded",
+  "prompts": {},
+  "sessions": {
+    "s_0e586dadc3aba8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2725d-316e-7ab0-9d76-082b0519f5a7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  }
+}
