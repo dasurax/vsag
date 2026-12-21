@@ -1,0 +1,49 @@
+src/algorithm/sindi_tiered/tiered_rerank.h
+  s_e37b98713264ad::t_e3c745fd18eab5 83-85,107,198-199
+src/io/backend/posix_file.cpp
+  s_e37b98713264ad::t_413254b3d9c14f 34-40,76-79,102-105,107-109,115-116,128-132,135,141,153-159
+src/algorithm/sindi_tiered/tiered_snapshot.h
+  s_e37b98713264ad::t_e3c745fd18eab5 137-138
+src/algorithm/sindi_tiered/sindi_tiered_test.cpp
+  s_e37b98713264ad::t_413254b3d9c14f 744-746,748
+  s_e37b98713264ad::t_b766fadc5fdbf1 731-733,762-763,771
+  s_e37b98713264ad::t_22ee7d481910a9 249-277,761,764-766,769-770,774,776
+  s_e37b98713264ad::t_3719fe70c4a7d0 740-743,747
+src/io/backend/posix_file.h
+  s_e37b98713264ad::t_413254b3d9c14f 25-26,86
+src/io/async_io/async_io_contract_test.cpp
+  s_e37b98713264ad::t_413254b3d9c14f 134-150
+src/io/async_io/async_io.h
+  s_b55fc95eadbfc1::t_061f32ac25e550 48-52,56,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "c01bccae1f02ca0f5a5fd13659090c5f3ed41256",
+  "prompts": {},
+  "sessions": {
+    "s_b55fc95eadbfc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cf1-d568-7ae1-ad13-201ae807e108",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    },
+    "s_e37b98713264ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b80-cb7b-74a2-9527-b1067ea39f9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_22ee7d481910a9": 186,
+    "t_3719fe70c4a7d0": 186,
+    "t_413254b3d9c14f": 186,
+    "t_b766fadc5fdbf1": 186,
+    "t_e3c745fd18eab5": 186
+  }
+}
