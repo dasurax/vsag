@@ -1,0 +1,31 @@
+docs/schemas/sindi_tiered.schema.json
+  s_e37b98713264ad::t_4a9d6f0caeb229 28
+docs/docs/en/src/indexes/sindi_tiered.md
+  s_e37b98713264ad::t_4a9d6f0caeb229 35
+src/algorithm/sindi_tiered/tiered_rerank.h
+  s_e37b98713264ad::t_230cd1768d5e45 82,110-111
+src/algorithm/sindi_tiered/sindi_tiered_test.cpp
+  s_e37b98713264ad::t_230cd1768d5e45 591-592,608-611,613-617,633-634
+docs/docs/zh/src/indexes/sindi_tiered.md
+  s_e37b98713264ad::t_4a9d6f0caeb229 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "b683a540719d00efeaf3c61852770a792edc4b8a",
+  "prompts": {},
+  "sessions": {
+    "s_e37b98713264ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b80-cb7b-74a2-9527-b1067ea39f9c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "suguan.dx <suguan.dx@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_230cd1768d5e45": 189,
+    "t_4a9d6f0caeb229": 189
+  }
+}
